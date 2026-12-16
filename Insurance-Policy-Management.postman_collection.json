@@ -1,0 +1,4033 @@
+{
+  "info": {
+    "_postman_id": "3a046c69-75d3-4781-a9b8-4f0943e83e7a",
+    "name": "Insurance Policy Management API",
+    "description": "End-to-end collection generated from the live OpenAPI document and source DTOs. Run in order. Set adminEmail/adminPassword to the local BOOTSTRAP_ADMIN_EMAIL/BOOTSTRAP_ADMIN_PASSWORD. The customer registration request creates a CUSTOMER account and generates a unique email per run. Login tests extract accessToken into customerToken/adminToken; protected requests reuse the matching bearer token. For document uploads, select a real PDF (1 byte to 10 MiB) with a valid signature. The XML request uses the parser's InsuranceClaimNotice element names.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function isoDate(date) { return date.toISOString().slice(0, 10); }",
+          "if (pm.info.requestName === 'Register customer') {",
+          "    var runId = String(Date.now());",
+          "    var d = new Date();",
+          "    d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));",
+          "    pm.environment.set('collectionRunId', runId);",
+          "    pm.environment.set('today', isoDate(d));",
+          "    pm.environment.set('termEnd', isoDate(new Date(d.getTime() + 180 * 86400000)));",
+          "    pm.environment.set('cancellationDate', isoDate(new Date(d.getTime() + 30 * 86400000)));",
+          "    pm.environment.set('customerEmail', 'postman-' + runId + '@example.test');",
+          "    pm.environment.set('customerPassword', 'PostmanCustomer#2026!');",
+          "    pm.environment.set('coverageCode', 'POSTMAN-LIABILITY-' + runId);",
+          "    pm.environment.set('productCode', 'POSTMAN-AUTO-' + runId);",
+          "}",
+          "if (!pm.environment.get('today')) {",
+          "    var start = new Date();",
+          "    start = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));",
+          "    pm.environment.set('today', isoDate(start));",
+          "    pm.environment.set('termEnd', isoDate(new Date(start.getTime() + 180 * 86400000)));",
+          "    pm.environment.set('cancellationDate', isoDate(new Date(start.getTime() + 30 * 86400000)));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Setup and authentication",
+      "item": [
+        {
+          "name": "Register customer",
+          "description": "Public; no bearer token required.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jordan\",\n  \"lastName\": \"Taylor\",\n  \"email\": \"{{customerEmail}}\",\n  \"phoneNumber\": \"+1-555-0101\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes email', function () {",
+                  "    pm.expect(responseData).to.have.property(\"email\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"customerId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as registered customer",
+          "description": "Public; no bearer token required.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes accessToken', function () {",
+                  "    pm.expect(responseData).to.have.property(\"accessToken\");",
+                  "});",
+                  "pm.test('Response includes tokenType', function () {",
+                  "    pm.expect(responseData).to.have.property(\"tokenType\");",
+                  "});",
+                  "pm.test('Response includes expiresAt', function () {",
+                  "    pm.expect(responseData).to.have.property(\"expiresAt\");",
+                  "});",
+                  "pm.test('tokenType is Bearer', function () {",
+                  "    pm.expect(responseData.tokenType).to.eql(\"Bearer\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    if (responseData.accessToken !== undefined && responseData.accessToken !== null) pm.environment.set(\"customerToken\", String(responseData.accessToken));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as bootstrap admin",
+          "description": "Public login. Set adminEmail/adminPassword to BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes accessToken', function () {",
+                  "    pm.expect(responseData).to.have.property(\"accessToken\");",
+                  "});",
+                  "pm.test('Response includes tokenType', function () {",
+                  "    pm.expect(responseData).to.have.property(\"tokenType\");",
+                  "});",
+                  "pm.test('Response includes expiresAt', function () {",
+                  "    pm.expect(responseData).to.have.property(\"expiresAt\");",
+                  "});",
+                  "pm.test('tokenType is Bearer', function () {",
+                  "    pm.expect(responseData.tokenType).to.eql(\"Bearer\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    if (responseData.accessToken !== undefined && responseData.accessToken !== null) pm.environment.set(\"adminToken\", String(responseData.accessToken));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Customers",
+      "item": [
+        {
+          "name": "Search customers",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or UNDERWRITER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers?query={{customerEmail}}&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{customerEmail}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response contains a paged content array', function () {",
+                  "    pm.expect(responseData).to.have.property('content').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get own customer profile",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes firstName', function () {",
+                  "    pm.expect(responseData).to.have.property(\"firstName\");",
+                  "});",
+                  "pm.test('Response includes lastName', function () {",
+                  "    pm.expect(responseData).to.have.property(\"lastName\");",
+                  "});",
+                  "pm.test('Response includes email', function () {",
+                  "    pm.expect(responseData).to.have.property(\"email\");",
+                  "});",
+                  "pm.test('Response includes addresses', function () {",
+                  "    pm.expect(responseData).to.have.property(\"addresses\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update own customer profile",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jordan\",\n  \"lastName\": \"Taylor\",\n  \"email\": \"{{customerEmail}}\",\n  \"phoneNumber\": \"+1-555-0102\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes email', function () {",
+                  "    pm.expect(responseData).to.have.property(\"email\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List own addresses",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}/addresses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}",
+                "addresses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add address",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}/addresses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}",
+                "addresses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressLine1\": \"125 Market Street\",\n  \"addressLine2\": \"Suite 400\",\n  \"city\": \"San Francisco\",\n  \"region\": \"CA\",\n  \"postalCode\": \"94105\",\n  \"countryCode\": \"US\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes countryCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"countryCode\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"addressId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update address",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}/addresses/{{addressId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}",
+                "addresses",
+                "{{addressId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressLine1\": \"125 Market Street\",\n  \"addressLine2\": \"Floor 5\",\n  \"city\": \"San Francisco\",\n  \"region\": \"CA\",\n  \"postalCode\": \"94105\",\n  \"countryCode\": \"US\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes countryCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"countryCode\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete address",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerId}}/addresses/{{addressId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerId}}",
+                "addresses",
+                "{{addressId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Products and coverages",
+      "item": [
+        {
+          "name": "Create coverage",
+          "description": "Bearer JWT; ADMIN or POLICY_AGENT.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/coverages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "coverages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coverageCode\": \"{{coverageCode}}\",\n  \"coverageName\": \"Comprehensive vehicle protection\",\n  \"description\": \"Collision and liability protection for insured vehicles.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes coverageCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"coverageCode\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"coverageId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List coverages",
+          "description": "Bearer JWT; any authenticated role.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/coverages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "coverages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get coverage",
+          "description": "Bearer JWT; any authenticated role.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/coverages/{{coverageCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "coverages",
+                "{{coverageCode}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes coverageCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"coverageCode\");",
+                  "});",
+                  "pm.test('Response includes coverageName', function () {",
+                  "    pm.expect(responseData).to.have.property(\"coverageName\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create draft product",
+          "description": "Bearer JWT; ADMIN or POLICY_AGENT.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"{{productCode}}\",\n  \"productName\": \"Postman Auto Protect\",\n  \"productType\": \"AUTO\",\n  \"coverageDetails\": {\n    \"liabilityLimit\": 100000,\n    \"collisionIncluded\": true\n  },\n  \"eligibilityRules\": {\n    \"minimumDriverAge\": 18,\n    \"maximumDriverAge\": 75,\n    \"maximumClaimsLastFiveYears\": 3,\n    \"manualReviewScore\": 0.05,\n    \"riskScoreWeights\": {\n      \"claimsLastFiveYears\": 0.1\n    }\n  },\n  \"premiumConfiguration\": {\n    \"basePremium\": 500.00,\n    \"currency\": \"USD\",\n    \"discountRate\": 0.05,\n    \"riskFactorRates\": {\n      \"claimsLastFiveYears\": 0.02\n    },\n    \"additionalCharges\": {\n      \"policyFee\": 25.00\n    }\n  },\n  \"effectiveFrom\": \"{{today}}\",\n  \"effectiveTo\": \"{{termEnd}}\",\n  \"coverages\": [\n    {\n      \"coverageId\": {{coverageId}},\n      \"required\": true,\n      \"baseRate\": 0.100000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes productCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"productCode\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is DRAFT', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"DRAFT\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"productId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get draft product",
+          "description": "Bearer JWT; any authenticated role.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productCode}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes productCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"productCode\");",
+                  "});",
+                  "pm.test('Response includes coverages', function () {",
+                  "    pm.expect(responseData).to.have.property(\"coverages\");",
+                  "});",
+                  "pm.test('status is DRAFT', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"DRAFT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update draft product",
+          "description": "Bearer JWT; ADMIN or POLICY_AGENT.",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productCode}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"{{productCode}}\",\n  \"productName\": \"Postman Auto Protect Updated\",\n  \"productType\": \"AUTO\",\n  \"coverageDetails\": {\n    \"liabilityLimit\": 100000,\n    \"collisionIncluded\": true\n  },\n  \"eligibilityRules\": {\n    \"minimumDriverAge\": 18,\n    \"maximumDriverAge\": 75,\n    \"maximumClaimsLastFiveYears\": 3,\n    \"manualReviewScore\": 0.05,\n    \"riskScoreWeights\": {\n      \"claimsLastFiveYears\": 0.1\n    }\n  },\n  \"premiumConfiguration\": {\n    \"basePremium\": 500.00,\n    \"currency\": \"USD\",\n    \"discountRate\": 0.05,\n    \"riskFactorRates\": {\n      \"claimsLastFiveYears\": 0.02\n    },\n    \"additionalCharges\": {\n      \"policyFee\": 25.00\n    }\n  },\n  \"effectiveFrom\": \"{{today}}\",\n  \"effectiveTo\": \"{{termEnd}}\",\n  \"coverages\": [\n    {\n      \"coverageId\": {{coverageId}},\n      \"required\": true,\n      \"baseRate\": 0.100000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes productCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"productCode\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is DRAFT', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"DRAFT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate product",
+          "description": "Bearer JWT; ADMIN or POLICY_AGENT.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productCode}}/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productCode}}",
+                "activate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes productCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"productCode\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is ACTIVE', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"ACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List available products",
+          "description": "Bearer JWT; any authenticated role.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products?effectiveOn={{today}}&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "effectiveOn",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response contains a paged content array', function () {",
+                  "    pm.expect(responseData).to.have.property('content').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Quotes",
+      "item": [
+        {
+          "name": "Create quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns customerId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": {{customerId}},\n  \"productCode\": \"{{productCode}}\",\n  \"effectiveFrom\": \"{{today}}\",\n  \"effectiveTo\": \"{{termEnd}}\",\n  \"riskInformation\": {\n    \"driverAge\": 35,\n    \"claimsLastFiveYears\": 1,\n    \"insuredValue\": 25000.00,\n    \"insuredItems\": []\n  },\n  \"coverages\": [\n    {\n      \"coverageId\": {{coverageId}},\n      \"limit\": 10000.00\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is PENDING_UNDERWRITING', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"PENDING_UNDERWRITING\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"quoteId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes/{{quoteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes",
+                "{{quoteId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('Response includes totalPremium', function () {",
+                  "    pm.expect(responseData).to.have.property(\"totalPremium\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create second quote for renewal acceptance",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns customerId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": {{customerId}},\n  \"productCode\": \"{{productCode}}\",\n  \"effectiveFrom\": \"{{today}}\",\n  \"effectiveTo\": \"{{termEnd}}\",\n  \"riskInformation\": {\n    \"driverAge\": 35,\n    \"claimsLastFiveYears\": 1,\n    \"insuredValue\": 25000.00,\n    \"insuredItems\": []\n  },\n  \"coverages\": [\n    {\n      \"coverageId\": {{coverageId}},\n      \"limit\": 10000.00\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"quoteId2\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get second quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes/{{quoteId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes",
+                "{{quoteId2}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Underwriting",
+      "item": [
+        {
+          "name": "Assess first quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns customerId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes/{{quoteId}}/underwriting/assess",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes",
+                "{{quoteId}}",
+                "underwriting",
+                "assess"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is PENDING_REVIEW', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"PENDING_REVIEW\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"underwritingCaseId\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List pending underwriting cases",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or UNDERWRITER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases?status=PENDING_REVIEW&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING_REVIEW"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response contains a paged content array', function () {",
+                  "    pm.expect(responseData).to.have.property('content').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get first underwriting case",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or UNDERWRITER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases/{{underwritingCaseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases",
+                "{{underwritingCaseId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve first case",
+          "description": "Bearer JWT; ADMIN or UNDERWRITER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases/{{underwritingCaseId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases",
+                "{{underwritingCaseId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Risk factors reviewed and eligibility confirmed.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is APPROVED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decline already approved case (negative)",
+          "description": "Bearer JWT; ADMIN or UNDERWRITER. Negative state-transition test.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases/{{underwritingCaseId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases",
+                "{{underwritingCaseId}}",
+                "decline"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"This decision is intentionally attempted after approval.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assess second quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns customerId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes/{{quoteId2}}/underwriting/assess",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes",
+                "{{quoteId2}}",
+                "underwriting",
+                "assess"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is PENDING_REVIEW', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"PENDING_REVIEW\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"underwritingCaseId2\", String(responseData.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get second underwriting case",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or UNDERWRITER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases/{{underwritingCaseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases",
+                "{{underwritingCaseId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve second case",
+          "description": "Bearer JWT; ADMIN or UNDERWRITER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/underwriting/cases/{{underwritingCaseId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "underwriting",
+                "cases",
+                "{{underwritingCaseId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Second quote reviewed and accepted for issuance.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes id', function () {",
+                  "    pm.expect(responseData).to.have.property(\"id\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is APPROVED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Policies and endorsements",
+      "item": [
+        {
+          "name": "Issue policy from first quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns the quote.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": {{quoteId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is ACTIVE', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"ACTIVE\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.policyNumber !== undefined && responseData.policyNumber !== null) pm.environment.set(\"policyNumber\", String(responseData.policyNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue policy from second quote",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns the quote.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": {{quoteId2}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is ACTIVE', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"ACTIVE\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.policyNumber !== undefined && responseData.policyNumber !== null) pm.environment.set(\"policyNumber2\", String(responseData.policyNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List active policies",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the CUSTOMER matching customerId.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies?customerId={{customerId}}&status=ACTIVE&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies"
+              ],
+              "query": [
+                {
+                  "key": "customerId",
+                  "value": "{{customerId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response contains a paged content array', function () {",
+                  "    pm.expect(responseData).to.have.property('content').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get first policy",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes quoteId', function () {",
+                  "    pm.expect(responseData).to.have.property(\"quoteId\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List policy transactions",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "transactions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create endorsement",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/endorsements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "endorsements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"effectiveDate\": \"{{today}}\",\n  \"customerInformation\": {\n    \"phoneNumber\": \"+1-555-0103\"\n  },\n  \"coverages\": null,\n  \"insuredItems\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes endorsementNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"endorsementNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is APPLIED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"APPLIED\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.endorsementNumber !== undefined && responseData.endorsementNumber !== null) pm.environment.set(\"endorsementNumber\", String(responseData.endorsementNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List endorsements",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/endorsements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "endorsements"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get endorsement",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/endorsements/{{endorsementNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "endorsements",
+                "{{endorsementNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes endorsementNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"endorsementNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List policy versions",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "versions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create renewal offer for first policy",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/renewals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "renewals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is OFFERED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"OFFERED\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.renewalNumber !== undefined && responseData.renewalNumber !== null) pm.environment.set(\"renewalNumber\", String(responseData.renewalNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List first policy renewals",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/renewals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "renewals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get first renewal offer",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/renewals/{{renewalNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "renewals",
+                "{{renewalNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decline first renewal offer",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/renewals/{{renewalNumber}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "renewals",
+                "{{renewalNumber}}",
+                "decline"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Customer selected another carrier for the next term.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is DECLINED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"DECLINED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept declined renewal (negative)",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or owning CUSTOMER. Negative state-transition test.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/renewals/{{renewalNumber}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "renewals",
+                "{{renewalNumber}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create renewal offer for second policy",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber2}}/renewals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber2}}",
+                "renewals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is OFFERED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"OFFERED\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.renewalNumber !== undefined && responseData.renewalNumber !== null) pm.environment.set(\"renewalNumber2\", String(responseData.renewalNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List second policy renewals",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber2}}/renewals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber2}}",
+                "renewals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get second renewal offer",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber2}}/renewals/{{renewalNumber2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber2}}",
+                "renewals",
+                "{{renewalNumber2}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept second renewal offer",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber2}}/renewals/{{renewalNumber2}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber2}}",
+                "renewals",
+                "{{renewalNumber2}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes renewalNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewalNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('Response includes renewedPolicyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"renewedPolicyNumber\");",
+                  "});",
+                  "pm.test('status is ACCEPTED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"ACCEPTED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Claims",
+      "item": [
+        {
+          "name": "Submit claim",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns the policy.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyNumber\": \"{{policyNumber}}\",\n  \"incidentDate\": \"{{today}}\",\n  \"description\": \"The insured vehicle sustained collision damage during a covered trip.\",\n  \"requestedAmount\": 750.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is SUBMITTED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"SUBMITTED\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.claimNumber !== undefined && responseData.claimNumber !== null) pm.environment.set(\"claimNumber\", String(responseData.claimNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List submitted claims",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or the owning CUSTOMER (customer searches require policyNumber).",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims?policyNumber={{policyNumber}}&status=SUBMITTED&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims"
+              ],
+              "query": [
+                {
+                  "key": "policyNumber",
+                  "value": "{{policyNumber}}"
+                },
+                {
+                  "key": "status",
+                  "value": "SUBMITTED"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response contains a paged content array', function () {",
+                  "    pm.expect(responseData).to.have.property('content').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get claim",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or the owning CUSTOMER (customer searches require policyNumber).",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get claim history",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or the owning CUSTOMER (customer searches require policyNumber).",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "history"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Begin claim review",
+          "description": "Bearer JWT; ADMIN or CLAIMS_ADJUSTER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Initial documents received; reviewing the collision estimate.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is UNDER_REVIEW', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"UNDER_REVIEW\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve claim",
+          "description": "Bearer JWT; ADMIN or CLAIMS_ADJUSTER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvedAmount\": 500.00,\n  \"reason\": \"Repair estimate reviewed and amount approved.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('Response includes approvedAmount', function () {",
+                  "    pm.expect(responseData).to.have.property(\"approvedAmount\");",
+                  "});",
+                  "pm.test('status is APPROVED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Settle claim",
+          "description": "Bearer JWT; ADMIN or CLAIMS_ADJUSTER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/settle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "settle"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"settlementReference\": \"SETTLEMENT-POSTMAN-001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is SETTLED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"SETTLED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close claim",
+          "description": "Bearer JWT; ADMIN or CLAIMS_ADJUSTER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "close"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is CLOSED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"CLOSED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject closed claim (negative)",
+          "description": "Bearer JWT; ADMIN or CLAIMS_ADJUSTER. Negative state-transition test.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"This rejection is intentionally attempted after closure.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Document management",
+      "item": [
+        {
+          "name": "Upload policy document",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or owning CUSTOMER. Select a valid PDF (1 byte to 10 MiB) with a valid PDF signature.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "contentType": "application/pdf",
+                  "description": "Select a valid PDF (1 byte to 10 MiB) in Postman before sending."
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes documentNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"documentNumber\");",
+                  "});",
+                  "pm.test('Response includes type', function () {",
+                  "    pm.expect(responseData).to.have.property(\"type\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    if (responseData.documentNumber !== undefined && responseData.documentNumber !== null) pm.environment.set(\"documentNumber\", String(responseData.documentNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List policy documents",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "documents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download policy document",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "*/*"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/documents/{{documentNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "documents",
+                "{{documentNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Download includes a content type', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload claim document",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or owning CUSTOMER. Select a valid PDF (1 byte to 10 MiB) with a valid PDF signature.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "contentType": "application/pdf",
+                  "description": "Select a valid PDF (1 byte to 10 MiB) in Postman before sending."
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes documentNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"documentNumber\");",
+                  "});",
+                  "pm.test('Response includes type', function () {",
+                  "    pm.expect(responseData).to.have.property(\"type\");",
+                  "});",
+                  "pm.test('Response includes claimNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"claimNumber\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    if (responseData.documentNumber !== undefined && responseData.documentNumber !== null) pm.environment.set(\"claimDocumentNumber\", String(responseData.documentNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List claim documents",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "documents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(responseData).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download claim document",
+          "description": "Bearer JWT; ADMIN, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "*/*"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/claims/{{claimNumber}}/documents/{{claimDocumentNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claims",
+                "{{claimNumber}}",
+                "documents",
+                "{{claimDocumentNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Download includes a content type', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - External integrations",
+      "item": [
+        {
+          "name": "Submit external claim notice",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or CLAIMS_ADJUSTER. Uses the exact accepted XML fields; currency must match the policy.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/xml"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/xml"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "claims"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<InsuranceClaimNotice>\n  <PolicyNumber>{{policyNumber}}</PolicyNumber>\n  <IncidentDate>{{today}}</IncidentDate>\n  <Description>Vehicle collision damage was reported by the policyholder.</Description>\n  <RequestedAmount>1250.00</RequestedAmount>\n  <Currency>USD</Currency>\n</InsuranceClaimNotice>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('XML acknowledgement contains a claim number', function () {",
+                  "    pm.expect(pm.response.text()).to.match(/<ClaimNumber>[^<]+<\\/ClaimNumber>/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Policy cancellation",
+      "item": [
+        {
+          "name": "Request scheduled cancellation",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the owning CUSTOMER.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "cancellations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"effectiveDate\": \"{{cancellationDate}}\",\n  \"reason\": \"Policyholder requested cancellation at the end of the month.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes cancellationNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"cancellationNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is SCHEDULED', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"SCHEDULED\");",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    if (responseData.cancellationNumber !== undefined && responseData.cancellationNumber !== null) pm.environment.set(\"cancellationNumber\", String(responseData.cancellationNumber));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get cancellation",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, UNDERWRITER, CLAIMS_ADJUSTER, or the owning CUSTOMER.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/policies/{{policyNumber}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "policies",
+                "{{policyNumber}}",
+                "cancellations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes cancellationNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"cancellationNumber\");",
+                  "});",
+                  "pm.test('Response includes policyNumber', function () {",
+                  "    pm.expect(responseData).to.have.property(\"policyNumber\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 - Negative cases",
+      "item": [
+        {
+          "name": "Register with invalid fields",
+          "description": "Negative validation test: names are required, email must be valid, and password must contain at least 12 characters.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"\",\n  \"email\": \"not-an-email\",\n  \"phoneNumber\": \"\",\n  \"password\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register duplicate customer email",
+          "description": "Negative duplicate-resource test using the customer created at the start of the collection run.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jordan\",\n  \"lastName\": \"Taylor\",\n  \"email\": \"{{customerEmail}}\",\n  \"phoneNumber\": \"+1-555-0101\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with unknown account",
+          "description": "Public; no bearer token required.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"unknown-{{collectionRunId}}@example.test\",\n  \"password\": \"NotThePassword#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Access protected products without token",
+          "description": "Negative security test; this API route requires a bearer JWT.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+                  "var responseData = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get customer with non-positive ID",
+          "description": "Negative validation test; customerId must be positive.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "0"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create quote with invalid fields",
+          "description": "Bearer JWT; ADMIN, POLICY_AGENT, or the CUSTOMER who owns customerId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/quotes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quotes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 0,\n  \"productCode\": \"\",\n  \"effectiveFrom\": null,\n  \"effectiveTo\": null,\n  \"riskInformation\": [],\n  \"coverages\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Problem detail is returned', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 - Product lifecycle",
+      "item": [
+        {
+          "name": "Deactivate product",
+          "description": "Bearer JWT; ADMIN or POLICY_AGENT.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productCode}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productCode}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes productCode', function () {",
+                  "    pm.expect(responseData).to.have.property(\"productCode\");",
+                  "});",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is INACTIVE', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"INACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 - Operational",
+      "item": [
+        {
+          "name": "Health check",
+          "description": "Public health check; no bearer token required.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "var responseData = pm.response.json();",
+                  "pm.test('Response includes status', function () {",
+                  "    pm.expect(responseData).to.have.property(\"status\");",
+                  "});",
+                  "pm.test('status is UP', function () {",
+                  "    pm.expect(responseData.status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
