@@ -1,6 +1,6 @@
 # Insurance Policy Management System
 
-A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, Phase 8 endorsements and policy versioning, and Phase 9 renewal and cancellation.
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, Phase 8 endorsements and policy versioning, Phase 9 renewal and cancellation, and Phase 10 claims management.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ flowchart TB
 - [x] Phase 7 — Quote conversion, policy issuance, coverage-term lifecycle, and transaction history
 - [x] Phase 8 — Endorsements and policy versioning
 - [x] Phase 9 — Renewal and cancellation
-- [ ] Phase 10 — Claims management
+- [x] Phase 10 — Claims management
 - [ ] Phase 11 — XML integration and document management
 - [ ] Phase 12 — Full testing, CI, deployment, and documentation
 
@@ -259,9 +259,22 @@ Example `POST /api/v1/policies/{policyNumber}/cancellations` body:
 }
 ```
 
+## Claims management
+
+- `POST /api/v1/claims` — submit a claim against an insured policy.
+- `GET /api/v1/claims?policyNumber=...&status=SUBMITTED&page=0&size=20` — search claims for a policy or, for ADMIN and CLAIMS_ADJUSTER, across policies.
+- `GET /api/v1/claims/{claimNumber}` and `GET /api/v1/claims/{claimNumber}/history` — retrieve the claim and append-only claim transactions.
+- `POST /api/v1/claims/{claimNumber}/review` — begin adjustment with a review note.
+- `POST /api/v1/claims/{claimNumber}/approve` or `/reject` — record an adjuster decision.
+- `POST /api/v1/claims/{claimNumber}/settle` and `/close` — record simulated settlement and close a settled claim.
+
+Customers may submit claims only for their own policies and read only their own claims. ADMIN and POLICY_AGENT may submit on behalf of a customer; only ADMIN and CLAIMS_ADJUSTER may search all claims or change claim status. Claim incidents cannot be future dated and must fall within the policy term. Claims can be filed on expired or renewed policies for an incident during that term. If a cancellation is scheduled or completed, incidents must predate its effective date. New claims start in `SUBMITTED`; claims adjusters transition them to `UNDER_REVIEW`, then `APPROVED` with an amount not greater than the request, or `REJECTED`. Approved claims can be marked `SETTLED` with a settlement reference and then `CLOSED`. All decisions and status changes append a separate history record; invalid transitions are rejected.
+
+Settlement is a workflow simulation only: no payment is initiated, and no policy coverage limit or deductible is automatically adjudicated because multiple coverage selections and claim types require adjuster review. Claim documents and their secure storage/access are part of Phase 11; this phase does not accept document uploads.
+
 ## Database schema
 
-The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. The eighth adds renewal offers, cancellation records, policy lineage, and the associated transaction types. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, cancellation requests, and renewal policy links.
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. The eighth adds renewal offers, cancellation records, policy lineage, and the associated transaction types. The ninth adds claims and append-only claim history. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, cancellation requests, renewal policy links, and claim numbers.
 
 ## Testing
 
@@ -271,7 +284,7 @@ Run the test suite with:
 mvn test
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Phase 10 tests claim submission and term checks, cancellation boundaries, adjuster authorization, approval limits, valid and invalid state transitions, settlement, and append-only history. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
 
 ## Scope and assumptions
 
