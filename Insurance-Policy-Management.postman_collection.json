@@ -1107,6 +1107,16 @@
                 "value": "application/json"
               }
             ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "url": {
               "raw": "{{baseUrl}}/api/v1/quotes",
               "host": [
@@ -1135,20 +1145,20 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
-                  "var responseData = pm.response.json();",
-                  "pm.test('Response includes id', function () {",
-                  "    pm.expect(responseData).to.have.property(\"id\");",
-                  "});",
-                  "pm.test('Response includes quoteNumber', function () {",
-                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
-                  "});",
-                  "pm.test('Response includes status', function () {",
-                  "    pm.expect(responseData).to.have.property(\"status\");",
-                  "});",
-                  "pm.test('status is PENDING_UNDERWRITING', function () {",
-                  "    pm.expect(responseData.status).to.eql(\"PENDING_UNDERWRITING\");",
-                  "});",
                   "if (pm.response.code === 201) {",
+                  "    var responseData = pm.response.json();",
+                  "    pm.test('Response includes id', function () {",
+                  "        pm.expect(responseData).to.have.property(\"id\");",
+                  "    });",
+                  "    pm.test('Response includes quoteNumber', function () {",
+                  "        pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "    });",
+                  "    pm.test('Response includes status', function () {",
+                  "        pm.expect(responseData).to.have.property(\"status\");",
+                  "    });",
+                  "    pm.test('status is PENDING_UNDERWRITING', function () {",
+                  "        pm.expect(responseData.status).to.eql(\"PENDING_UNDERWRITING\");",
+                  "    });",
                   "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"quoteId\", String(responseData.id));",
                   "}"
                 ]
@@ -1220,6 +1230,16 @@
                 "value": "application/json"
               }
             ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "url": {
               "raw": "{{baseUrl}}/api/v1/quotes",
               "host": [
@@ -1248,17 +1268,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
-                  "var responseData = pm.response.json();",
-                  "pm.test('Response includes id', function () {",
-                  "    pm.expect(responseData).to.have.property(\"id\");",
-                  "});",
-                  "pm.test('Response includes quoteNumber', function () {",
-                  "    pm.expect(responseData).to.have.property(\"quoteNumber\");",
-                  "});",
-                  "pm.test('Response includes status', function () {",
-                  "    pm.expect(responseData).to.have.property(\"status\");",
-                  "});",
                   "if (pm.response.code === 201) {",
+                  "    var responseData = pm.response.json();",
+                  "    pm.test('Response includes id', function () {",
+                  "        pm.expect(responseData).to.have.property(\"id\");",
+                  "    });",
+                  "    pm.test('Response includes quoteNumber', function () {",
+                  "        pm.expect(responseData).to.have.property(\"quoteNumber\");",
+                  "    });",
+                  "    pm.test('Response includes status', function () {",
+                  "        pm.expect(responseData).to.have.property(\"status\");",
+                  "    });",
                   "    if (responseData.id !== undefined && responseData.id !== null) pm.environment.set(\"quoteId2\", String(responseData.id));",
                   "}"
                 ]
