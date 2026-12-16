@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<InsuranceClaimNotice>
+    <PolicyNumber>POL-REPLACE-WITH-A-VALID-POLICY</PolicyNumber>
+    <IncidentDate>2026-03-10</IncidentDate>
+    <Description>Vehicle damage reported after a covered road incident.</Description>
+    <RequestedAmount>1250.00</RequestedAmount>
+    <Currency>USD</Currency>
+</InsuranceClaimNotice>

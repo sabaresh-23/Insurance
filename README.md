@@ -1,6 +1,6 @@
 # Insurance Policy Management System
 
-A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, Phase 8 endorsements and policy versioning, Phase 9 renewal and cancellation, and Phase 10 claims management.
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, Phase 8 endorsements and policy versioning, Phase 9 renewal and cancellation, Phase 10 claims management, and Phase 11 document management and XML integration.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ flowchart TB
 - [x] Phase 8 — Endorsements and policy versioning
 - [x] Phase 9 — Renewal and cancellation
 - [x] Phase 10 — Claims management
-- [ ] Phase 11 — XML integration and document management
+- [x] Phase 11 — XML integration and document management
 - [ ] Phase 12 — Full testing, CI, deployment, and documentation
 
 ## Prerequisites
@@ -270,11 +270,28 @@ Example `POST /api/v1/policies/{policyNumber}/cancellations` body:
 
 Customers may submit claims only for their own policies and read only their own claims. ADMIN and POLICY_AGENT may submit on behalf of a customer; only ADMIN and CLAIMS_ADJUSTER may search all claims or change claim status. Claim incidents cannot be future dated and must fall within the policy term. Claims can be filed on expired or renewed policies for an incident during that term. If a cancellation is scheduled or completed, incidents must predate its effective date. New claims start in `SUBMITTED`; claims adjusters transition them to `UNDER_REVIEW`, then `APPROVED` with an amount not greater than the request, or `REJECTED`. Approved claims can be marked `SETTLED` with a settlement reference and then `CLOSED`. All decisions and status changes append a separate history record; invalid transitions are rejected.
 
-Settlement is a workflow simulation only: no payment is initiated, and no policy coverage limit or deductible is automatically adjudicated because multiple coverage selections and claim types require adjuster review. Claim documents and their secure storage/access are part of Phase 11; this phase does not accept document uploads.
+Settlement is a workflow simulation only: no payment is initiated, and no policy coverage limit or deductible is automatically adjudicated because multiple coverage selections and claim types require adjuster review. Claim documents can be uploaded and retrieved through the document endpoints below.
+
+## Document management
+
+- `POST /api/v1/policies/{policyNumber}/documents` — upload a policy document as multipart form field `file`.
+- `GET /api/v1/policies/{policyNumber}/documents` and `GET /api/v1/policies/{policyNumber}/documents/{documentNumber}` — list metadata and download a policy document.
+- `POST /api/v1/claims/{claimNumber}/documents` — upload a claim document as multipart form field `file`.
+- `GET /api/v1/claims/{claimNumber}/documents` and `GET /api/v1/claims/{claimNumber}/documents/{documentNumber}` — list metadata and download a claim document.
+
+The policy owner can access their own policy documents; customers can access claim documents only for their own claims. Policy and claims staff access follows the existing policy/claim authorization rules. Uploads are limited to 10 MiB and accepted only as PDF, JPEG, or PNG with matching filename extensions and basic file signatures. Metadata (including SHA-256 checksum, uploader, and storage key) is stored in MySQL; file content is stored locally through a `DocumentStorage` abstraction. The default directory is `./data/documents`, configurable with `DOCUMENT_STORAGE_DIRECTORY`; Docker Compose persists it in the `insurance_documents` volume. Back up the database and storage volume together. Downloads are sent as attachments. Files are not virus-scanned, transformed, or deleted through the API; use a managed storage/scanning service for production.
+
+## ACORD-inspired XML claim notices
+
+- `POST /api/v1/integrations/claims` — submit an XML claim notice and receive an XML acknowledgement (`201 Created`).
+
+This demonstration endpoint is available to ADMIN, POLICY_AGENT, and CLAIMS_ADJUSTER roles and routes submitted notices through the same policy-term and claim validation workflow as the REST claims API. The accepted root is `InsuranceClaimNotice`, with exactly one each of `PolicyNumber`, `IncidentDate` (`YYYY-MM-DD`), `Description`, `RequestedAmount`, and `Currency`. Currency must match the policy. The response root is `InsuranceClaimAcknowledgement`; the sample request is [claim-notice.xml](src/main/resources/samples/claim-notice.xml).
+
+The parser rejects DTDs, external entities, unknown/duplicate/nested fields, and payloads over one million characters. XML request bodies are not logged. The XML shape is ACORD-inspired for demonstration only; this project makes no claim of official ACORD certification or compliance. Production integrations need partner-specific schemas, authentication, idempotency, transport controls, and operational monitoring.
 
 ## Database schema
 
-The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. The eighth adds renewal offers, cancellation records, policy lineage, and the associated transaction types. The ninth adds claims and append-only claim history. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, cancellation requests, renewal policy links, and claim numbers.
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. The eighth adds renewal offers, cancellation records, policy lineage, and the associated transaction types. The ninth adds claims and append-only claim history. The tenth adds policy/claim document metadata and indexes. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, cancellation requests, renewal policy links, and claim numbers.
 
 ## Testing
 
@@ -284,8 +301,8 @@ Run the test suite with:
 mvn test
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Phase 10 tests claim submission and term checks, cancellation boundaries, adjuster authorization, approval limits, valid and invalid state transitions, settlement, and append-only history. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Phase 10 tests claim submission and term checks, cancellation boundaries, adjuster authorization, approval limits, valid and invalid state transitions, settlement, and append-only history. Phase 11 tests local storage path confinement, document signature validation, database failure cleanup, XML structure/value validation, external entity rejection, currency matching, and acknowledgement escaping. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
 
 ## Scope and assumptions
 
-The implementation is a demonstration foundation, not a production-ready insurance or actuarial system. Pricing, eligibility, cancellation refunds, regulatory, and jurisdiction-specific behavior are explicitly simplified and documented. ACORD-related examples, if added, will be ACORD-inspired and will not imply certification or compliance.
+The implementation is a demonstration foundation, not a production-ready insurance or actuarial system. Pricing, eligibility, cancellation refunds, document scanning/storage operations, regulatory, and jurisdiction-specific behavior are explicitly simplified and documented. The XML example is ACORD-inspired and does not imply certification or compliance.

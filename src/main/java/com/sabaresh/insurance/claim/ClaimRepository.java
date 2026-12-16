@@ -14,6 +14,8 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 
     Optional<Claim> findByClaimNumberIgnoreCase(String claimNumber);
 
+    boolean existsByClaimNumberIgnoreCase(String claimNumber);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Claim c where lower(c.claimNumber) = lower(:claimNumber)")
     Optional<Claim> findByClaimNumberForUpdate(@Param("claimNumber") String claimNumber);

@@ -28,6 +28,9 @@ services:
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       SERVER_PORT: 8080
       POLICY_LIFECYCLE_SCAN_DELAY: ${POLICY_LIFECYCLE_SCAN_DELAY:-60000}
+      DOCUMENT_STORAGE_DIRECTORY: /app/data/documents
+    volumes:
+      - insurance_documents:/app/data/documents
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:
@@ -36,3 +39,4 @@ services:
 
 volumes:
   mysql_data:
+  insurance_documents:
