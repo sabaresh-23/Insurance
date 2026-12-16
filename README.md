@@ -1,6 +1,6 @@
 # Insurance Policy Management System
 
-A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, and Phase 6 rule-based underwriting.
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, and Phase 7 policy issuance and lifecycle.
 
 ## Architecture
 
@@ -35,7 +35,7 @@ flowchart TB
 - [x] Phase 4 — Effective-dated products, coverages, product configuration, and lifecycle
 - [x] Phase 5 — Quote workflow, product/risk snapshots, and configurable premium calculation
 - [x] Phase 6 — Rule-based eligibility, quote assessment, manual review, and decision history
-- [ ] Phase 7 — Policy issuance and lifecycle
+- [x] Phase 7 — Quote conversion, policy issuance, coverage-term lifecycle, and transaction history
 - [ ] Phase 8 — Endorsements and policy versioning
 - [ ] Phase 9 — Renewal and cancellation
 - [ ] Phase 10 — Claims management
@@ -84,7 +84,7 @@ The database schema is managed by Flyway. Hibernate is configured with `ddl-auto
 - `GET /api/v1/customers?query=...` — ADMIN, POLICY_AGENT, or UNDERWRITER can search, with page size capped at 100.
 - `/api/v1/customers/{id}/addresses` — the customer, ADMIN, or POLICY_AGENT can list, add, update, and remove addresses.
 
-The JWT signing key is shared by the issuer and verifier; protect and rotate it appropriately. Roles are embedded in tokens, so role changes take effect after current tokens expire (15 minutes by default). Policy history is not available until the policy module is implemented.
+The JWT signing key is shared by the issuer and verifier; protect and rotate it appropriately. Roles are embedded in tokens, so role changes take effect after current tokens expire (15 minutes by default). Customers can retrieve their policy history through the policy search API.
 
 ## Product and coverage APIs
 
@@ -135,7 +135,7 @@ Create a coverage first and replace `coverageId` below with the ID returned by `
 }
 ```
 
-Eligibility JSON is sample configuration only and will be evaluated in the underwriting phase. Premium configuration follows the calculation convention below.
+Eligibility JSON is evaluated during underwriting; the supported rule format is documented in the underwriting section. Premium configuration follows the calculation convention below.
 
 ## Quote and premium APIs
 
@@ -200,9 +200,20 @@ Example product eligibility configuration:
 
 In the corresponding quote request, submit `riskInformation` such as `{"driverAge": 35, "claimsLastFiveYears": 1, "insuredValue": 50000, "questions": {"priorFraud": false}}`. This is a demonstration rules engine, not actuarial or jurisdiction-specific underwriting guidance.
 
+## Policy issuance and lifecycle APIs
+
+- `POST /api/v1/policies` with `{"quoteId": 123}` — issue a policy from a current, approved quote.
+- `GET /api/v1/policies/{policyNumber}` — retrieve policy details, premium components, coverage selections, and the original product snapshot.
+- `GET /api/v1/policies?customerId=7&status=ACTIVE&page=0&size=20` — search policies with optional customer and status filters.
+- `GET /api/v1/policies/{policyNumber}/transactions` — retrieve the append-only issue/activation/expiration history.
+
+Customers may issue only their own approved quotes and search only their own policies. ADMIN and POLICY_AGENT can issue policies; ADMIN, POLICY_AGENT, UNDERWRITER, and CLAIMS_ADJUSTER can search and read policies. Issuing converts the quote and creates the policy and its initial transaction in one database transaction. A policy whose term starts in the future enters `BOUND`; one whose term has started enters `ACTIVE`. A scheduled lifecycle worker runs every 60 seconds by default, activates bound policies on their effective start date, and marks them `EXPIRED` after the inclusive effective end date. Adjust the scan interval with `POLICY_LIFECYCLE_SCAN_DELAY` in milliseconds.
+
+Policy numbers are generated identifiers with a database uniqueness constraint. The policy keeps the quote's product, selected-coverage, effective-date, and premium snapshots, so subsequent catalog changes do not rewrite issued terms. The schema includes the complete policy status vocabulary, but cancellation, renewal, endorsements, and policy-version creation are implemented in later phases.
+
 ## Database schema
 
-The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations and duplicate quote assessments.
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, and policy issuance.
 
 ## Testing
 
@@ -212,7 +223,7 @@ Run the test suite with:
 mvn test
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
 
 ## Scope and assumptions
 

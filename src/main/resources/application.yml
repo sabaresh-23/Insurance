@@ -41,6 +41,8 @@ management:
       enabled: true
 
 app:
+  policy:
+    lifecycle-scan-delay: ${POLICY_LIFECYCLE_SCAN_DELAY:60000}
   security:
     jwt:
       secret-base64: ${JWT_SECRET_BASE64}

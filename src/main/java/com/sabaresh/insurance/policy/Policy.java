@@ -1,0 +1,238 @@
+package com.sabaresh.insurance.policy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.sabaresh.insurance.customer.Customer;
+import com.sabaresh.insurance.product.InsuranceProduct;
+import com.sabaresh.insurance.quote.Quote;
+import com.sabaresh.insurance.shared.InvalidStateTransitionException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Locale;
+import java.util.UUID;
+
+@Entity
+@Table(
+        name = "insurance_policy",
+        indexes = {
+                @Index(name = "idx_policy_customer_created", columnList = "customer_id,created_at"),
+                @Index(name = "idx_policy_status_dates", columnList = "status,effective_from,effective_to")
+        }
+)
+public class Policy {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "policy_number", nullable = false, unique = true, length = 40)
+    private String policyNumber;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "source_quote_id", nullable = false, unique = true)
+    private Quote sourceQuote;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id", nullable = false)
+    private Customer customer;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
+    private InsuranceProduct product;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private PolicyStatus status;
+
+    @Column(name = "effective_from", nullable = false)
+    private LocalDate effectiveFrom;
+
+    @Column(name = "effective_to", nullable = false)
+    private LocalDate effectiveTo;
+
+    @Column(name = "duration_days", nullable = false)
+    private int durationDays;
+
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    @Column(name = "base_premium", nullable = false, precision = 19, scale = 2)
+    private BigDecimal basePremium;
+
+    @Column(name = "coverage_premium", nullable = false, precision = 19, scale = 2)
+    private BigDecimal coveragePremium;
+
+    @Column(name = "risk_loading", nullable = false, precision = 19, scale = 2)
+    private BigDecimal riskLoading;
+
+    @Column(name = "additional_charges", nullable = false, precision = 19, scale = 2)
+    private BigDecimal additionalCharges;
+
+    @Column(name = "discount_amount", nullable = false, precision = 19, scale = 2)
+    private BigDecimal discountAmount;
+
+    @Column(name = "total_premium", nullable = false, precision = 19, scale = 2)
+    private BigDecimal totalPremium;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "product_snapshot", nullable = false, columnDefinition = "json")
+    private JsonNode productSnapshot;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "selected_coverages", nullable = false, columnDefinition = "json")
+    private JsonNode selectedCoverages;
+
+    @Column(name = "issued_at", nullable = false)
+    private Instant issuedAt;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Policy() {
+    }
+
+    public Policy(Quote quote, PolicyStatus status, Instant issuedAt) {
+        this.policyNumber = "POL-" + UUID.randomUUID().toString().toUpperCase(Locale.ROOT);
+        this.sourceQuote = quote;
+        this.customer = quote.getCustomer();
+        this.product = quote.getProduct();
+        this.status = status;
+        this.effectiveFrom = quote.getEffectiveFrom();
+        this.effectiveTo = quote.getEffectiveTo();
+        this.durationDays = quote.getDurationDays();
+        this.currency = quote.getCurrency();
+        this.basePremium = quote.getBasePremium();
+        this.coveragePremium = quote.getCoveragePremium();
+        this.riskLoading = quote.getRiskLoading();
+        this.additionalCharges = quote.getAdditionalCharges();
+        this.discountAmount = quote.getDiscountAmount();
+        this.totalPremium = quote.getTotalPremium();
+        this.productSnapshot = quote.getProductSnapshot().deepCopy();
+        this.selectedCoverages = quote.getSelectedCoverages().deepCopy();
+        this.issuedAt = issuedAt;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getPolicyNumber() {
+        return policyNumber;
+    }
+
+    public Quote getSourceQuote() {
+        return sourceQuote;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public InsuranceProduct getProduct() {
+        return product;
+    }
+
+    public PolicyStatus getStatus() {
+        return status;
+    }
+
+    public LocalDate getEffectiveFrom() {
+        return effectiveFrom;
+    }
+
+    public LocalDate getEffectiveTo() {
+        return effectiveTo;
+    }
+
+    public int getDurationDays() {
+        return durationDays;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public BigDecimal getBasePremium() {
+        return basePremium;
+    }
+
+    public BigDecimal getCoveragePremium() {
+        return coveragePremium;
+    }
+
+    public BigDecimal getRiskLoading() {
+        return riskLoading;
+    }
+
+    public BigDecimal getAdditionalCharges() {
+        return additionalCharges;
+    }
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public BigDecimal getTotalPremium() {
+        return totalPremium;
+    }
+
+    public JsonNode getProductSnapshot() {
+        return productSnapshot;
+    }
+
+    public JsonNode getSelectedCoverages() {
+        return selectedCoverages;
+    }
+
+    public Instant getIssuedAt() {
+        return issuedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void activate(LocalDate effectiveOn) {
+        if (status != PolicyStatus.BOUND
+                || effectiveOn.isBefore(effectiveFrom)
+                || effectiveOn.isAfter(effectiveTo)) {
+            throw new InvalidStateTransitionException("Policy cannot be activated on this date");
+        }
+        status = PolicyStatus.ACTIVE;
+    }
+
+    public void expire(LocalDate effectiveOn) {
+        if ((status != PolicyStatus.BOUND && status != PolicyStatus.ACTIVE)
+                || !effectiveOn.isAfter(effectiveTo)) {
+            throw new InvalidStateTransitionException("Policy cannot be expired on this date");
+        }
+        status = PolicyStatus.EXPIRED;
+    }
+}

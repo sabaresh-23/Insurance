@@ -237,6 +237,13 @@ public class Quote {
         status = QuoteStatus.DECLINED;
     }
 
+    public void convertToPolicy(Instant now) {
+        if (status != QuoteStatus.APPROVED || !now.isBefore(expiresAt)) {
+            throw new InvalidStateTransitionException("Only a current approved quote can be converted into a policy");
+        }
+        status = QuoteStatus.CONVERTED;
+    }
+
     public void referToUnderwriting(Instant now) {
         if (status != QuoteStatus.PENDING_UNDERWRITING || !now.isBefore(expiresAt)) {
             throw new InvalidStateTransitionException("Quote cannot be referred for underwriting");
