@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,6 +27,8 @@ import java.util.List;
 @Validated
 @RestController
 @RequestMapping("/api/v1")
+@Tag(name = "Products and coverages")
+@SecurityRequirement(name = "bearerAuth")
 public class ProductController {
 
     private static final String PRODUCT_CODE_PATTERN = "[A-Za-z0-9][A-Za-z0-9_-]{0,39}";

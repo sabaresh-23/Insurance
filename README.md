@@ -40,7 +40,7 @@ flowchart TB
 - [x] Phase 9 — Renewal and cancellation
 - [x] Phase 10 — Claims management
 - [x] Phase 11 — XML integration and document management
-- [ ] Phase 12 — Full testing, CI, deployment, and documentation
+- [x] Phase 12 — Full testing, CI, deployment, and documentation
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ Flyway applies versioned schema migrations at application startup. The API liste
 
 The sample `.env` contains a development-only JWT signing key. Replace it with a randomly generated Base64-encoded key of at least 32 bytes before use outside local development. Customer signup is public; subsequent customer profile and address access is restricted to that customer or authorized staff. Staff search is limited to ADMIN, POLICY_AGENT, and UNDERWRITER roles.
 
-To provision the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before startup. The password must be at least 12 characters and no more than 72 UTF-8 bytes. The account is created only if its email is not already registered; startup does not reset existing credentials. Other staff roles must be provisioned by an administrator workflow added in a later phase.
+To provision the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before startup. The password must be at least 12 characters and no more than 72 UTF-8 bytes. The account is created only if its email is not already registered; startup does not reset existing credentials. This demonstration does not include staff-account provisioning; provision other roles through a separately controlled process.
 
 To run the application directly, start a MySQL 8.4 database, then set the connection variables and run Maven:
 
@@ -74,6 +74,10 @@ mvn spring-boot:run
 ```
 
 The database schema is managed by Flyway. Hibernate is configured with `ddl-auto: validate` so it checks the migrated schema instead of changing it. Never use the example credentials outside local development.
+
+### API reference
+
+Swagger UI is available at `http://localhost:8080/swagger-ui/index.html`, and the OpenAPI specification is at `http://localhost:8080/v3/api-docs`. The reference documents bearer-token security for protected operations. Set `OPENAPI_ENABLED=false` to disable both endpoints in an environment where interactive API documentation should not be exposed.
 
 ## Authentication and customer APIs
 
@@ -295,13 +299,17 @@ The first migration defines customer/address and product/coverage tables. The se
 
 ## Testing
 
-Run the test suite with:
+Run the full verification with:
 
 ```powershell
-mvn test
+mvn verify
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Phase 10 tests claim submission and term checks, cancellation boundaries, adjuster authorization, approval limits, valid and invalid state transitions, settlement, and append-only history. Phase 11 tests local storage path confinement, document signature validation, database failure cleanup, XML structure/value validation, external entity rejection, currency matching, and acknowledgement escaping. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Phase 10 tests claim submission and term checks, cancellation boundaries, adjuster authorization, approval limits, valid and invalid state transitions, settlement, and append-only history. Phase 11 tests local storage path confinement, document signature validation, database failure cleanup, XML structure/value validation, external entity rejection, currency matching, and acknowledgement escaping. Phase 12 adds a Testcontainers MySQL migration and API-spec smoke test, OpenAPI/Swagger documentation, and CI verification including a container-image build. The smoke test skips when Docker is unavailable locally and runs in Docker-enabled CI.
+
+The GitHub Actions workflow verifies pull requests and pushes to `main`. For the complete architecture, ER, lifecycle, endorsement, and quote-to-policy diagrams, see [architecture and workflows](docs/architecture-and-workflows.md). Repository-specific contributor guidance is in [AI_DEVELOPMENT.md](AI_DEVELOPMENT.md).
+
+The Docker runtime uses a non-root UID (10001). The named document-storage volume is mounted at `/app/data/documents`; preserve it and the MySQL volume together during backup/restore.
 
 ## Scope and assumptions
 

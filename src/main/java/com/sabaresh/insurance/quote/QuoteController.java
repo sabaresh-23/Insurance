@@ -2,6 +2,8 @@ package com.sabaresh.insurance.quote;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -18,6 +20,8 @@ import java.net.URI;
 @RestController
 @Validated
 @RequestMapping("/api/v1/quotes")
+@Tag(name = "Quotes")
+@SecurityRequirement(name = "bearerAuth")
 public class QuoteController {
 
     private final QuoteService quoteService;

@@ -29,6 +29,7 @@ services:
       SERVER_PORT: 8080
       POLICY_LIFECYCLE_SCAN_DELAY: ${POLICY_LIFECYCLE_SCAN_DELAY:-60000}
       DOCUMENT_STORAGE_DIRECTORY: /app/data/documents
+      OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
     volumes:
       - insurance_documents:/app/data/documents
     ports:

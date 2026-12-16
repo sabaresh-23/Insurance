@@ -1,5 +1,7 @@
 package com.sabaresh.insurance.integration;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,8 @@ import java.net.URI;
 @Validated
 @RestController
 @RequestMapping("/api/v1/integrations/claims")
+@Tag(name = "External integrations")
+@SecurityRequirement(name = "bearerAuth")
 public class ExternalClaimNoticeController {
 
     private final ExternalClaimNoticeService noticeService;

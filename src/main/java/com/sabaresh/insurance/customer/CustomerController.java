@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -25,6 +27,7 @@ import java.util.List;
 @Validated
 @RestController
 @RequestMapping("/api/v1/customers")
+@Tag(name = "Customers")
 public class CustomerController {
 
     private final CustomerService customerService;
@@ -44,6 +47,7 @@ public class CustomerController {
     }
 
     @GetMapping
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAnyRole('ADMIN', 'POLICY_AGENT', 'UNDERWRITER')")
     public CustomerPageResponse search(
             @RequestParam(defaultValue = "") @Size(max = 150) String query,
@@ -54,12 +58,14 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canRead(authentication, #customerId)")
     public CustomerResponse get(@PathVariable @Positive Long customerId) {
         return customerService.get(customerId);
     }
 
     @PutMapping("/{customerId}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canManage(authentication, #customerId)")
     public CustomerResponse update(
             @PathVariable @Positive Long customerId,
@@ -69,12 +75,14 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}/addresses")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canManage(authentication, #customerId)")
     public List<CustomerAddressResponse> getAddresses(@PathVariable @Positive Long customerId) {
         return customerService.getAddresses(customerId);
     }
 
     @PostMapping("/{customerId}/addresses")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canManage(authentication, #customerId)")
     public ResponseEntity<CustomerAddressResponse> addAddress(
             @PathVariable @Positive Long customerId,
@@ -89,6 +97,7 @@ public class CustomerController {
     }
 
     @PutMapping("/{customerId}/addresses/{addressId}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canManage(authentication, #customerId)")
     public CustomerAddressResponse updateAddress(
             @PathVariable @Positive Long customerId,
@@ -99,6 +108,7 @@ public class CustomerController {
     }
 
     @DeleteMapping("/{customerId}/addresses/{addressId}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("@customerAuthorization.canManage(authentication, #customerId)")
     public ResponseEntity<Void> deleteAddress(
             @PathVariable @Positive Long customerId,

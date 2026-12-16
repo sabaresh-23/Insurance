@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +25,8 @@ import java.net.URI;
 @Validated
 @RestController
 @RequestMapping("/api/v1")
+@Tag(name = "Underwriting")
+@SecurityRequirement(name = "bearerAuth")
 public class UnderwritingController {
 
     private final UnderwritingService underwritingService;
