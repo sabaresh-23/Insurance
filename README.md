@@ -1,6 +1,6 @@
 # Insurance Policy Management System
 
-A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, and Phase 7 policy issuance and lifecycle.
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, and Phase 8 endorsements and policy versioning.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ flowchart TB
 - [x] Phase 5 — Quote workflow, product/risk snapshots, and configurable premium calculation
 - [x] Phase 6 — Rule-based eligibility, quote assessment, manual review, and decision history
 - [x] Phase 7 — Quote conversion, policy issuance, coverage-term lifecycle, and transaction history
-- [ ] Phase 8 — Endorsements and policy versioning
+- [x] Phase 8 — Endorsements and policy versioning
 - [ ] Phase 9 — Renewal and cancellation
 - [ ] Phase 10 — Claims management
 - [ ] Phase 11 — XML integration and document management
@@ -209,11 +209,24 @@ In the corresponding quote request, submit `riskInformation` such as `{"driverAg
 
 Customers may issue only their own approved quotes and search only their own policies. ADMIN and POLICY_AGENT can issue policies; ADMIN, POLICY_AGENT, UNDERWRITER, and CLAIMS_ADJUSTER can search and read policies. Issuing converts the quote and creates the policy and its initial transaction in one database transaction. A policy whose term starts in the future enters `BOUND`; one whose term has started enters `ACTIVE`. A scheduled lifecycle worker runs every 60 seconds by default, activates bound policies on their effective start date, and marks them `EXPIRED` after the inclusive effective end date. Adjust the scan interval with `POLICY_LIFECYCLE_SCAN_DELAY` in milliseconds.
 
-Policy numbers are generated identifiers with a database uniqueness constraint. The policy keeps the quote's product, selected-coverage, effective-date, and premium snapshots, so subsequent catalog changes do not rewrite issued terms. The schema includes the complete policy status vocabulary, but cancellation, renewal, endorsements, and policy-version creation are implemented in later phases.
+Policy numbers are generated identifiers with a database uniqueness constraint. The policy keeps the quote's product, selected-coverage, effective-date, and premium snapshots, so subsequent catalog changes do not rewrite issued terms. The schema includes the complete policy status vocabulary; renewal and cancellation are implemented in later phases.
+
+## Endorsements and policy versions
+
+- `POST /api/v1/policies/{policyNumber}/endorsements` — create an endorsement.
+- `GET /api/v1/policies/{policyNumber}/endorsements` — list a policy's endorsements.
+- `GET /api/v1/policies/{policyNumber}/endorsements/{endorsementNumber}` — retrieve an endorsement.
+- `GET /api/v1/policies/{policyNumber}/versions` — retrieve the append-only policy snapshots in version order.
+
+The policy owner, ADMIN, or POLICY_AGENT can create endorsements; the policy owner and policy readers can view endorsements and versions. An endorsement may update customer details, replace the complete coverage selection, or replace the complete insured-item list. Omitted fields are unchanged. Required product coverages cannot be removed, and item IDs must be unique within the replacement list. Customer-detail edits affect the policy snapshot only; they do not update the customer's account profile.
+
+Endorsement effective dates must be today or later, within the policy term, and submitted in chronological order; only one endorsement may use a given effective date. A same-day endorsement applies immediately. A future-dated endorsement creates a scheduled version without changing the current policy record; the lifecycle scheduler applies it on or after its effective date and appends a transaction.
+
+Premium changes use the configured premium engine to price existing and revised terms over the remaining inclusive term, then add the difference to the previous cumulative premium components. When insured items are supplied, their insured values are summed into the version's `riskInformation.insuredValue` for any configured risk-factor pricing. The item list itself has no independent pricing formula, and endorsement changes do not rerun underwriting; taxes, payment collection/refunds, and jurisdictional rules are not modeled. Historical snapshots are retained in `policy_version`, and endorsement records and policy transactions are not overwritten.
 
 ## Database schema
 
-The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, and policy issuance.
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, and endorsement dates.
 
 ## Testing
 
@@ -223,7 +236,7 @@ Run the test suite with:
 mvn test
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
 
 ## Scope and assumptions
 

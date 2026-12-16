@@ -26,6 +26,8 @@ public record PolicyResponse(
         BigDecimal totalPremium,
         JsonNode productSnapshot,
         JsonNode coverages,
+        JsonNode insuredDetails,
+        JsonNode insuredItems,
         Instant issuedAt,
         Instant createdAt,
         Instant updatedAt
@@ -52,6 +54,8 @@ public record PolicyResponse(
                 policy.getTotalPremium(),
                 policy.getProductSnapshot(),
                 policy.getSelectedCoverages(),
+                policy.getInsuredDetails(),
+                policy.getInsuredItems(),
                 policy.getIssuedAt(),
                 policy.getCreatedAt(),
                 policy.getUpdatedAt()

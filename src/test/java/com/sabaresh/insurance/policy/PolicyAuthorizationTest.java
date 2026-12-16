@@ -31,6 +31,8 @@ class PolicyAuthorizationTest {
         assertFalse(authorization.canIssue(customer, 22L));
         assertTrue(authorization.canRead(customer, "POL-21"));
         assertFalse(authorization.canRead(customer, "POL-22"));
+        assertTrue(authorization.canEndorse(customer, "POL-21"));
+        assertFalse(authorization.canEndorse(customer, "POL-22"));
         assertTrue(authorization.canSearch(customer, 7L));
         assertFalse(authorization.canSearch(customer, 8L));
         assertFalse(authorization.canSearch(customer, null));
@@ -46,6 +48,7 @@ class PolicyAuthorizationTest {
 
         assertTrue(authorization.canIssue(agent, 21L));
         assertTrue(authorization.canRead(agent, "POL-21"));
+        assertTrue(authorization.canEndorse(agent, "POL-21"));
         assertTrue(authorization.canSearch(agent, null));
     }
 

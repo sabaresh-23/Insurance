@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 class PolicyServiceTest {
 
     private PolicyRepository policyRepository;
+    private PolicyVersionRepository versionRepository;
     private PolicyTransactionRepository transactionRepository;
     private QuoteRepository quoteRepository;
     private PolicyService service;
@@ -40,10 +41,13 @@ class PolicyServiceTest {
     @BeforeEach
     void setUp() {
         policyRepository = mock(PolicyRepository.class);
+        versionRepository = mock(PolicyVersionRepository.class);
         transactionRepository = mock(PolicyTransactionRepository.class);
         quoteRepository = mock(QuoteRepository.class);
-        service = new PolicyService(policyRepository, transactionRepository, quoteRepository);
+        service = new PolicyService(policyRepository, versionRepository, transactionRepository, quoteRepository);
         when(policyRepository.save(any(Policy.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(versionRepository.save(any(PolicyVersion.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(transactionRepository.save(any(PolicyTransaction.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -64,6 +68,10 @@ class PolicyServiceTest {
         org.mockito.ArgumentCaptor<Policy> policyCaptor = org.mockito.ArgumentCaptor.forClass(Policy.class);
         verify(policyRepository).save(policyCaptor.capture());
         assertEquals(quote.getSelectedCoverages(), policyCaptor.getValue().getSelectedCoverages());
+        org.mockito.ArgumentCaptor<PolicyVersion> versionCaptor =
+                org.mockito.ArgumentCaptor.forClass(PolicyVersion.class);
+        verify(versionRepository).save(versionCaptor.capture());
+        assertEquals(1, versionCaptor.getValue().getVersionNumber());
         org.mockito.ArgumentCaptor<PolicyTransaction> transactionCaptor =
                 org.mockito.ArgumentCaptor.forClass(PolicyTransaction.class);
         verify(transactionRepository).save(transactionCaptor.capture());

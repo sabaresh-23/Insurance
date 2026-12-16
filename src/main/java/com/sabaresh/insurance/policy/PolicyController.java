@@ -27,9 +27,11 @@ import java.util.List;
 public class PolicyController {
 
     private final PolicyService policyService;
+    private final EndorsementService endorsementService;
 
-    public PolicyController(PolicyService policyService) {
+    public PolicyController(PolicyService policyService, EndorsementService endorsementService) {
         this.policyService = policyService;
+        this.endorsementService = endorsementService;
     }
 
     @PostMapping
@@ -67,5 +69,45 @@ public class PolicyController {
     @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
     public List<PolicyTransactionResponse> transactions(@PathVariable String policyNumber) {
         return policyService.getTransactions(policyNumber);
+    }
+
+    @PostMapping("/{policyNumber}/endorsements")
+    @PreAuthorize("@policyAuthorization.canEndorse(authentication, #policyNumber)")
+    public ResponseEntity<EndorsementResponse> endorse(
+            @PathVariable String policyNumber,
+            @Valid @RequestBody EndorsementRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        EndorsementResponse endorsement = endorsementService.create(
+                policyNumber,
+                request,
+                jwt.getSubject()
+        );
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{endorsementNumber}")
+                .buildAndExpand(endorsement.endorsementNumber())
+                .toUri();
+        return ResponseEntity.created(location).body(endorsement);
+    }
+
+    @GetMapping("/{policyNumber}/endorsements")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public List<EndorsementResponse> endorsements(@PathVariable String policyNumber) {
+        return endorsementService.list(policyNumber);
+    }
+
+    @GetMapping("/{policyNumber}/endorsements/{endorsementNumber}")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public EndorsementResponse endorsement(
+            @PathVariable String policyNumber,
+            @PathVariable String endorsementNumber
+    ) {
+        return endorsementService.get(policyNumber, endorsementNumber);
+    }
+
+    @GetMapping("/{policyNumber}/versions")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public List<PolicyVersionResponse> versions(@PathVariable String policyNumber) {
+        return endorsementService.versions(policyNumber);
     }
 }

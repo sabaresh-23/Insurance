@@ -1,6 +1,8 @@
 package com.sabaresh.insurance.policy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sabaresh.insurance.customer.Customer;
 import com.sabaresh.insurance.product.InsuranceProduct;
 import com.sabaresh.insurance.quote.Quote;
@@ -100,6 +102,18 @@ public class Policy {
     @Column(name = "selected_coverages", nullable = false, columnDefinition = "json")
     private JsonNode selectedCoverages;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "risk_information", nullable = false, columnDefinition = "json")
+    private JsonNode riskInformation;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "insured_details", nullable = false, columnDefinition = "json")
+    private JsonNode insuredDetails;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "insured_items", nullable = false, columnDefinition = "json")
+    private JsonNode insuredItems;
+
     @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
@@ -132,6 +146,12 @@ public class Policy {
         this.totalPremium = quote.getTotalPremium();
         this.productSnapshot = quote.getProductSnapshot().deepCopy();
         this.selectedCoverages = quote.getSelectedCoverages().deepCopy();
+        this.riskInformation = quote.getRiskInformation().deepCopy();
+        this.insuredDetails = insuredDetails(quote.getCustomer());
+        JsonNode items = quote.getRiskInformation().get("insuredItems");
+        this.insuredItems = items != null && items.isArray()
+                ? items.deepCopy()
+                : JsonNodeFactory.instance.arrayNode();
         this.issuedAt = issuedAt;
     }
 
@@ -207,6 +227,18 @@ public class Policy {
         return selectedCoverages;
     }
 
+    public JsonNode getRiskInformation() {
+        return riskInformation;
+    }
+
+    public JsonNode getInsuredDetails() {
+        return insuredDetails;
+    }
+
+    public JsonNode getInsuredItems() {
+        return insuredItems;
+    }
+
     public Instant getIssuedAt() {
         return issuedAt;
     }
@@ -234,5 +266,35 @@ public class Policy {
             throw new InvalidStateTransitionException("Policy cannot be expired on this date");
         }
         status = PolicyStatus.EXPIRED;
+    }
+
+    public void applyVersion(PolicyVersion version) {
+        if (!version.getPolicy().equals(this)) {
+            throw new InvalidStateTransitionException("Policy version belongs to a different policy");
+        }
+        insuredDetails = version.getInsuredDetails().deepCopy();
+        selectedCoverages = version.getSelectedCoverages().deepCopy();
+        insuredItems = version.getInsuredItems().deepCopy();
+        riskInformation = version.getRiskInformation().deepCopy();
+        currency = version.getCurrency();
+        basePremium = version.getBasePremium();
+        coveragePremium = version.getCoveragePremium();
+        riskLoading = version.getRiskLoading();
+        additionalCharges = version.getAdditionalCharges();
+        discountAmount = version.getDiscountAmount();
+        totalPremium = version.getTotalPremium();
+    }
+
+    private ObjectNode insuredDetails(Customer customer) {
+        ObjectNode details = JsonNodeFactory.instance.objectNode();
+        details.put("firstName", customer.getFirstName());
+        details.put("lastName", customer.getLastName());
+        details.put("email", customer.getEmail());
+        if (customer.getPhoneNumber() == null) {
+            details.putNull("phoneNumber");
+        } else {
+            details.put("phoneNumber", customer.getPhoneNumber());
+        }
+        return details;
     }
 }

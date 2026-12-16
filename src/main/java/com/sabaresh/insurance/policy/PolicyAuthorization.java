@@ -37,6 +37,17 @@ public class PolicyAuthorization {
                 .isPresent();
     }
 
+    public boolean canEndorse(Authentication authentication, String policyNumber) {
+        if (hasAnyRole(authentication, "ADMIN", "POLICY_AGENT")) {
+            return true;
+        }
+        Long customerId = customerId(authentication);
+        return customerId != null
+                && policyRepository.findCustomerIdByPolicyNumberIgnoreCase(policyNumber)
+                .filter(customerId::equals)
+                .isPresent();
+    }
+
     public boolean canSearch(Authentication authentication, Long customerId) {
         if (hasAnyRole(authentication, "ADMIN", "POLICY_AGENT", "UNDERWRITER", "CLAIMS_ADJUSTER")) {
             return true;

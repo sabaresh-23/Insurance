@@ -18,6 +18,14 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
 
     Optional<Policy> findByPolicyNumberIgnoreCase(String policyNumber);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Policy p where lower(p.policyNumber) = lower(:policyNumber)")
+    Optional<Policy> findByPolicyNumberForUpdate(@Param("policyNumber") String policyNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Policy p where p.id = :policyId")
+    Optional<Policy> findByIdForUpdate(@Param("policyId") Long policyId);
+
     @Query("select p.customer.id from Policy p where lower(p.policyNumber) = lower(:policyNumber)")
     Optional<Long> findCustomerIdByPolicyNumberIgnoreCase(@Param("policyNumber") String policyNumber);
 

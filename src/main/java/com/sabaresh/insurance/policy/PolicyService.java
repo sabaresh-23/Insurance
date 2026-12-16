@@ -1,9 +1,11 @@
 package com.sabaresh.insurance.policy;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.sabaresh.insurance.quote.Quote;
 import com.sabaresh.insurance.quote.QuoteRepository;
 import com.sabaresh.insurance.quote.QuoteStatus;
 import com.sabaresh.insurance.shared.DuplicateResourceException;
+import com.sabaresh.insurance.shared.InvalidRequestException;
 import com.sabaresh.insurance.shared.InvalidStateTransitionException;
 import com.sabaresh.insurance.shared.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
@@ -15,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class PolicyService {
@@ -23,15 +27,18 @@ public class PolicyService {
     private static final String SYSTEM_ACTOR = "SYSTEM";
 
     private final PolicyRepository policyRepository;
+    private final PolicyVersionRepository versionRepository;
     private final PolicyTransactionRepository transactionRepository;
     private final QuoteRepository quoteRepository;
 
     public PolicyService(
             PolicyRepository policyRepository,
+            PolicyVersionRepository versionRepository,
             PolicyTransactionRepository transactionRepository,
             QuoteRepository quoteRepository
     ) {
         this.policyRepository = policyRepository;
+        this.versionRepository = versionRepository;
         this.transactionRepository = transactionRepository;
         this.quoteRepository = quoteRepository;
     }
@@ -51,12 +58,29 @@ public class PolicyService {
         if (quote.getEffectiveTo().isBefore(today)) {
             throw new InvalidStateTransitionException("A policy cannot be issued after its coverage term has ended");
         }
+        validateInitialInsuredItems(quote.getRiskInformation().get("insuredItems"));
 
         PolicyStatus initialStatus = quote.getEffectiveFrom().isAfter(today)
                 ? PolicyStatus.BOUND
                 : PolicyStatus.ACTIVE;
         quote.convertToPolicy(now);
         Policy policy = policyRepository.save(new Policy(quote, initialStatus, now));
+        versionRepository.save(new PolicyVersion(
+                policy,
+                1,
+                policy.getEffectiveFrom(),
+                policy.getInsuredDetails(),
+                policy.getSelectedCoverages(),
+                policy.getInsuredItems(),
+                policy.getRiskInformation(),
+                policy.getCurrency(),
+                policy.getBasePremium(),
+                policy.getCoveragePremium(),
+                policy.getRiskLoading(),
+                policy.getAdditionalCharges(),
+                policy.getDiscountAmount(),
+                policy.getTotalPremium()
+        ));
         transactionRepository.save(new PolicyTransaction(
                 policy,
                 PolicyTransactionType.ISSUED,
@@ -111,7 +135,11 @@ public class PolicyService {
 
     @Transactional
     public int advanceLifecycle() {
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        return advanceLifecycle(LocalDate.now(ZoneOffset.UTC));
+    }
+
+    @Transactional
+    public int advanceLifecycle(LocalDate today) {
         int transitioned = expireEndedBoundPolicies(today);
         transitioned += activateStartedPolicies(today);
         transitioned += expireEndedActivePolicies(today);
@@ -175,6 +203,39 @@ public class PolicyService {
                 description,
                 SYSTEM_ACTOR
         ));
+    }
+
+    private void validateInitialInsuredItems(JsonNode items) {
+        if (items == null) {
+            return;
+        }
+        if (!items.isArray()) {
+            throw new InvalidRequestException("riskInformation.insuredItems must be an array");
+        }
+        Set<String> itemIds = new HashSet<>();
+        for (JsonNode item : items) {
+            JsonNode itemId = item.path("itemId");
+            JsonNode itemType = item.path("itemType");
+            JsonNode description = item.path("description");
+            JsonNode insuredValue = item.path("insuredValue");
+            if (!item.isObject()
+                    || !nonBlankText(itemId, 64)
+                    || !nonBlankText(itemType, 64)
+                    || !nonBlankText(description, 200)
+                    || !insuredValue.isNumber()
+                    || insuredValue.decimalValue().signum() <= 0) {
+                throw new InvalidRequestException("Each insured item must include a valid itemId, itemType, description, and positive insuredValue");
+            }
+            if (!itemIds.add(itemId.textValue().strip())) {
+                throw new InvalidRequestException("Insured item IDs must be unique within a policy");
+            }
+        }
+    }
+
+    private boolean nonBlankText(JsonNode value, int maxLength) {
+        return value.isTextual()
+                && !value.textValue().isBlank()
+                && value.textValue().strip().length() <= maxLength;
     }
 
     private Policy findPolicy(String policyNumber) {
