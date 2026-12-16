@@ -1,0 +1,219 @@
+# Insurance Policy Management System
+
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, and Phase 6 rule-based underwriting.
+
+## Architecture
+
+The application is a single deployable Spring Boot service organized by business capability. Each module is intended to own its API, application services, domain rules, and persistence. Modules communicate through in-process application/domain interfaces; external insurance systems are isolated behind integration adapters.
+
+```mermaid
+flowchart TB
+    Client[REST clients] --> App[Spring Boot application]
+    App --> Customer[Customer]
+    App --> Product[Product and coverage]
+    App --> Quote[Quote and pricing]
+    App --> Underwriting[Underwriting]
+    App --> Policy[Policy lifecycle]
+    App --> Claims[Claims]
+    App --> Documents[Document management]
+    App --> Integration[External integration adapters]
+    Customer --> DB[(MySQL)]
+    Product --> DB
+    Quote --> DB
+    Underwriting --> DB
+    Policy --> DB
+    Claims --> DB
+    Documents --> DB
+    Documents --> Storage[Local / replaceable storage adapter]
+```
+
+## Current progress
+
+- [x] Phase 1 — Requirements, architecture, workflows, and initial data model
+- [x] Phase 2 — Spring Boot setup, initial Flyway migration, MySQL Compose setup, and health endpoints
+- [x] Phase 3 — JWT authentication, role authorization, customer profiles, search, and addresses
+- [x] Phase 4 — Effective-dated products, coverages, product configuration, and lifecycle
+- [x] Phase 5 — Quote workflow, product/risk snapshots, and configurable premium calculation
+- [x] Phase 6 — Rule-based eligibility, quote assessment, manual review, and decision history
+- [ ] Phase 7 — Policy issuance and lifecycle
+- [ ] Phase 8 — Endorsements and policy versioning
+- [ ] Phase 9 — Renewal and cancellation
+- [ ] Phase 10 — Claims management
+- [ ] Phase 11 — XML integration and document management
+- [ ] Phase 12 — Full testing, CI, deployment, and documentation
+
+## Prerequisites
+
+- Java 21
+- Maven 3.9+
+- Docker with Docker Compose v2 (for the containerized setup)
+
+## Run locally
+
+Start MySQL and the application:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Flyway applies versioned schema migrations at application startup. The API listens on `http://localhost:8080`; health endpoints are available at `/actuator/health` and `/actuator/health/readiness`.
+
+The sample `.env` contains a development-only JWT signing key. Replace it with a randomly generated Base64-encoded key of at least 32 bytes before use outside local development. Customer signup is public; subsequent customer profile and address access is restricted to that customer or authorized staff. Staff search is limited to ADMIN, POLICY_AGENT, and UNDERWRITER roles.
+
+To provision the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before startup. The password must be at least 12 characters and no more than 72 UTF-8 bytes. The account is created only if its email is not already registered; startup does not reset existing credentials. Other staff roles must be provisioned by an administrator workflow added in a later phase.
+
+To run the application directly, start a MySQL 8.4 database, then set the connection variables and run Maven:
+
+```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/insurance"
+$env:DB_USERNAME = "insurance"
+$env:DB_PASSWORD = "insurance"
+$env:JWT_SECRET_BASE64 = "replace-with-a-random-base64-secret-of-at-least-32-bytes"
+mvn spring-boot:run
+```
+
+The database schema is managed by Flyway. Hibernate is configured with `ddl-auto: validate` so it checks the migrated schema instead of changing it. Never use the example credentials outside local development.
+
+## Authentication and customer APIs
+
+`POST /api/v1/customers` registers a customer and CUSTOMER login account. `POST /api/v1/auth/login` accepts email and password and returns a short-lived HS256 bearer token. Send it as `Authorization: Bearer <accessToken>` to protected endpoints.
+
+- `GET /api/v1/customers/{id}` — the customer, ADMIN, POLICY_AGENT, or UNDERWRITER may read a profile.
+- `PUT /api/v1/customers/{id}` — the customer, ADMIN, or POLICY_AGENT may update a profile.
+- `GET /api/v1/customers?query=...` — ADMIN, POLICY_AGENT, or UNDERWRITER can search, with page size capped at 100.
+- `/api/v1/customers/{id}/addresses` — the customer, ADMIN, or POLICY_AGENT can list, add, update, and remove addresses.
+
+The JWT signing key is shared by the issuer and verifier; protect and rotate it appropriately. Roles are embedded in tokens, so role changes take effect after current tokens expire (15 minutes by default). Policy history is not available until the policy module is implemented.
+
+## Product and coverage APIs
+
+- `GET /api/v1/products?effectiveOn=YYYY-MM-DD&page=0&size=20` — authenticated users can list active products available on the requested date (defaults to today, UTC).
+- `GET /api/v1/products/{productCode}` — retrieve a product, including its configuration and selected coverages.
+- `POST /api/v1/products` and `PUT /api/v1/products/{productCode}` — ADMIN or POLICY_AGENT can create products in DRAFT and revise only DRAFT products.
+- `POST /api/v1/products/{productCode}/activate` and `/deactivate` — ADMIN or POLICY_AGENT manage availability. Activation requires at least one selected coverage; deactivation retains the record.
+- `GET /api/v1/coverages` and `GET /api/v1/coverages/{coverageCode}` — retrieve configured coverages.
+- `POST /api/v1/coverages` — ADMIN or POLICY_AGENT can define coverage records.
+
+Products use `AUTO`, `HOME`, or `PERSONAL` types. Product codes and coverage codes are normalized to uppercase. Effective end dates are inclusive. Product eligibility and premium configuration are JSON objects stored for the quote/underwriting phases; eligibility rules are not executed yet. Once a product is activated, its configuration cannot be overwritten; create a new product code for changed terms. Coverage definitions are immutable and are not deleted so existing product relationships remain intact.
+
+Example `POST /api/v1/products` body:
+
+Create a coverage first and replace `coverageId` below with the ID returned by `POST /api/v1/coverages`.
+
+```json
+{
+  "productCode": "AUTO-PLUS",
+  "productName": "Automobile Protection",
+  "productType": "AUTO",
+  "coverageDetails": {
+    "summary": "Demonstration coverage package"
+  },
+  "eligibilityRules": {
+    "minimumDriverAge": 18
+  },
+  "premiumConfiguration": {
+    "basePremium": 120.00,
+    "currency": "USD",
+    "riskFactorRates": {
+      "claimsLastFiveYears": 0.10
+    },
+    "additionalCharges": {
+      "policyFee": 25.00
+    },
+    "discountRate": 0.05
+  },
+  "effectiveFrom": "2026-01-01",
+  "effectiveTo": null,
+  "coverages": [
+    {
+      "coverageId": 1,
+      "required": true,
+      "baseRate": 0.080000
+    }
+  ]
+}
+```
+
+Eligibility JSON is sample configuration only and will be evaluated in the underwriting phase. Premium configuration follows the calculation convention below.
+
+## Quote and premium APIs
+
+- `POST /api/v1/quotes` — create a quote for a customer and active product.
+- `GET /api/v1/quotes/{quoteId}` — retrieve the quote, its premium breakdown, and the product/risk/coverage snapshots used for pricing.
+
+Customers may quote only for themselves; ADMIN and POLICY_AGENT may quote for any customer. The owning customer, ADMIN, POLICY_AGENT, or UNDERWRITER may retrieve a quote. New quotes enter `PENDING_UNDERWRITING`; the quote is an estimate, not coverage or an underwriting approval. Quotes expire after 30 days and are marked `EXPIRED` when retrieved after expiry.
+
+Premium configuration uses `basePremium` as an annual amount, `currency` as an ISO currency code, optional `riskFactorRates` as coefficients keyed by numeric risk-information fields, optional `additionalCharges` as named non-negative annual amounts, and optional `discountRate` from 0 to 1. Each selected coverage contributes `limit * baseRate` annually. Risk loading is `basePremium * sum(risk value * configured coefficient)`. The discount applies to annual base, coverage, risk, and additional-charge amounts. Components are prorated for the inclusive quote term using a simplified 365-day year, rounded to currency cents using HALF_UP, and summed with the discount subtracted. Quote terms are limited to 366 days. Taxes, jurisdictional rules, and actuarial pricing are not modeled.
+
+Example `POST /api/v1/quotes` body:
+
+```json
+{
+  "customerId": 7,
+  "productCode": "AUTO-PLUS",
+  "effectiveFrom": "2027-01-01",
+  "effectiveTo": "2027-12-31",
+  "riskInformation": {
+    "claimsLastFiveYears": 1
+  },
+  "coverages": [
+    {
+      "coverageId": 1,
+      "limit": 50000.00
+    }
+  ]
+}
+```
+
+The quote stores snapshots of product configuration, submitted risk information, and selected coverages so later configuration changes do not rewrite the estimate's inputs. A quote is not approved or bound until it completes underwriting.
+
+## Underwriting APIs
+
+- `POST /api/v1/quotes/{quoteId}/underwriting/assess` — assess a pending, unexpired quote once using the eligibility rules captured in its product snapshot.
+- `GET /api/v1/underwriting/cases?status=PENDING_REVIEW&page=0&size=20` — list cases by status; the default is the manual-review queue.
+- `GET /api/v1/underwriting/cases/{caseId}` — retrieve the assessment and append-only decision history.
+- `POST /api/v1/underwriting/cases/{caseId}/approve` and `/decline` — record an underwriter decision with a reason of 10–2000 characters.
+
+ADMIN, POLICY_AGENT, and UNDERWRITER may assess quotes and view cases. Only ADMIN and UNDERWRITER may make manual decisions. Eligible quotes are approved automatically, hard eligibility failures are declined, and configured referral criteria or missing required risk details send a quote to manual review. Manual decisions apply only to cases in `PENDING_REVIEW`; each decision is retained as a separate history record, and quote/case writes are serialized to prevent concurrent conflicting decisions.
+
+Eligibility rules are read from the immutable product snapshot. Supported optional fields are `minimumDriverAge`, `maximumDriverAge`, `maximumClaimsLastFiveYears`, and `maximumInsuredValue`. If a rule requires a risk field that is missing, the case is referred rather than treating missing data as zero. `riskScoreWeights` is an object mapping numeric risk-information fields to non-negative weights; `manualReviewScore` is an optional score threshold. A `manualReview` object may define `claimsLastFiveYearsAtLeast` and/or `insuredValueAbove`. `requiredQuestions` is an array of question keys; answers are supplied as values under `riskInformation.questions` when creating the quote. Missing answers are reported in the assessment and routed to manual review. The current workflow has no separate customer answer-submission endpoint.
+
+Example product eligibility configuration:
+
+```json
+{
+  "minimumDriverAge": 18,
+  "maximumDriverAge": 85,
+  "maximumClaimsLastFiveYears": 3,
+  "maximumInsuredValue": 150000,
+  "riskScoreWeights": {
+    "claimsLastFiveYears": 10
+  },
+  "manualReviewScore": 25,
+  "manualReview": {
+    "claimsLastFiveYearsAtLeast": 2
+  },
+  "requiredQuestions": ["priorFraud"]
+}
+```
+
+In the corresponding quote request, submit `riskInformation` such as `{"driverAge": 35, "claimsLastFiveYears": 1, "insuredValue": 50000, "questions": {"priorFraud": false}}`. This is a demonstration rules engine, not actuarial or jurisdiction-specific underwriting guidance.
+
+## Database schema
+
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations and duplicate quote assessments.
+
+## Testing
+
+Run the test suite with:
+
+```powershell
+mvn test
+```
+
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+
+## Scope and assumptions
+
+The implementation is a demonstration foundation, not a production-ready insurance or actuarial system. Pricing, eligibility, cancellation refund, regulatory, and jurisdiction-specific behavior will be explicitly simplified and documented as those modules are introduced. ACORD-related examples, if added, will be ACORD-inspired and will not imply certification or compliance.

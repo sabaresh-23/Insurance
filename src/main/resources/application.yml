@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: insurance-policy-management
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/insurance}
+    username: ${DB_USERNAME:insurance}
+    password: ${DB_PASSWORD:insurance}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+app:
+  security:
+    jwt:
+      secret-base64: ${JWT_SECRET_BASE64}
+      ttl: ${JWT_TTL:PT15M}
