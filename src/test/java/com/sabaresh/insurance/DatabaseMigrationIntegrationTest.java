@@ -73,9 +73,38 @@ class DatabaseMigrationIntegrationTest {
                 String.class
         );
 
-        assertThat(successfulMigrations).isEqualTo(10);
+        assertThat(successfulMigrations).isEqualTo(11);
         assertThat(documentTableCount).isEqualTo(1);
-        assertThat(latestMigration).isEqualTo("10");
+        assertThat(latestMigration).isEqualTo("11");
+        Integer varcharColumnCount = jdbcTemplate.queryForObject(
+                """
+                        SELECT COUNT(*)
+                        FROM information_schema.columns
+                        WHERE table_schema = DATABASE()
+                          AND data_type = 'varchar'
+                          AND (
+                              (table_name = 'customer_address'
+                                  AND column_name = 'country_code'
+                                  AND character_maximum_length = 2)
+                              OR (table_name IN (
+                                      'insurance_quote',
+                                      'insurance_policy',
+                                      'policy_version',
+                                      'policy_renewal'
+                                  )
+                                  AND column_name = 'currency'
+                                  AND character_maximum_length = 3)
+                              OR (table_name = 'insurance_document'
+                                  AND column_name = 'sha256'
+                                  AND character_maximum_length = 64)
+                              OR (table_name = 'insurance_document'
+                                  AND column_name = 'storage_key'
+                                  AND character_maximum_length = 36)
+                          )
+                        """,
+                Integer.class
+        );
+        assertThat(varcharColumnCount).isEqualTo(7);
     }
 
     @Test
