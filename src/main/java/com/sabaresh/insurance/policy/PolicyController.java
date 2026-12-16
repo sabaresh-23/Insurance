@@ -28,10 +28,19 @@ public class PolicyController {
 
     private final PolicyService policyService;
     private final EndorsementService endorsementService;
+    private final RenewalService renewalService;
+    private final CancellationService cancellationService;
 
-    public PolicyController(PolicyService policyService, EndorsementService endorsementService) {
+    public PolicyController(
+            PolicyService policyService,
+            EndorsementService endorsementService,
+            RenewalService renewalService,
+            CancellationService cancellationService
+    ) {
         this.policyService = policyService;
         this.endorsementService = endorsementService;
+        this.renewalService = renewalService;
+        this.cancellationService = cancellationService;
     }
 
     @PostMapping
@@ -109,5 +118,82 @@ public class PolicyController {
     @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
     public List<PolicyVersionResponse> versions(@PathVariable String policyNumber) {
         return endorsementService.versions(policyNumber);
+    }
+
+    @PostMapping("/{policyNumber}/renewals")
+    @PreAuthorize("@policyAuthorization.canEndorse(authentication, #policyNumber)")
+    public ResponseEntity<RenewalResponse> createRenewalOffer(
+            @PathVariable String policyNumber,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        RenewalResponse renewal = renewalService.createOffer(policyNumber, jwt.getSubject());
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{renewalNumber}")
+                .buildAndExpand(renewal.renewalNumber())
+                .toUri();
+        return ResponseEntity.created(location).body(renewal);
+    }
+
+    @GetMapping("/{policyNumber}/renewals")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public List<RenewalResponse> renewals(@PathVariable String policyNumber) {
+        return renewalService.list(policyNumber);
+    }
+
+    @GetMapping("/{policyNumber}/renewals/{renewalNumber}")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public RenewalResponse renewal(
+            @PathVariable String policyNumber,
+            @PathVariable String renewalNumber
+    ) {
+        return renewalService.get(policyNumber, renewalNumber);
+    }
+
+    @PostMapping("/{policyNumber}/renewals/{renewalNumber}/accept")
+    @PreAuthorize("@policyAuthorization.canEndorse(authentication, #policyNumber)")
+    public RenewalResponse acceptRenewal(
+            @PathVariable String policyNumber,
+            @PathVariable String renewalNumber,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return renewalService.accept(policyNumber, renewalNumber, jwt.getSubject());
+    }
+
+    @PostMapping("/{policyNumber}/renewals/{renewalNumber}/decline")
+    @PreAuthorize("@policyAuthorization.canEndorse(authentication, #policyNumber)")
+    public RenewalResponse declineRenewal(
+            @PathVariable String policyNumber,
+            @PathVariable String renewalNumber,
+            @Valid @RequestBody RenewalDeclineRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return renewalService.decline(
+                policyNumber,
+                renewalNumber,
+                request.reason(),
+                jwt.getSubject()
+        );
+    }
+
+    @PostMapping("/{policyNumber}/cancellations")
+    @PreAuthorize("@policyAuthorization.canEndorse(authentication, #policyNumber)")
+    public ResponseEntity<CancellationResponse> cancel(
+            @PathVariable String policyNumber,
+            @Valid @RequestBody CancellationRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        CancellationResponse cancellation = cancellationService.request(
+                policyNumber,
+                request,
+                jwt.getSubject()
+        );
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().build().toUri();
+        return ResponseEntity.created(location).body(cancellation);
+    }
+
+    @GetMapping("/{policyNumber}/cancellations")
+    @PreAuthorize("@policyAuthorization.canRead(authentication, #policyNumber)")
+    public CancellationResponse cancellation(@PathVariable String policyNumber) {
+        return cancellationService.get(policyNumber);
     }
 }

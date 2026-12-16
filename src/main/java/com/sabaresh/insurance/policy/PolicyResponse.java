@@ -11,6 +11,7 @@ public record PolicyResponse(
         String policyNumber,
         Long quoteId,
         String quoteNumber,
+        String renewedFromPolicyNumber,
         Long customerId,
         String productCode,
         PolicyStatus status,
@@ -37,8 +38,11 @@ public record PolicyResponse(
         return new PolicyResponse(
                 policy.getId(),
                 policy.getPolicyNumber(),
-                policy.getSourceQuote().getId(),
-                policy.getSourceQuote().getQuoteNumber(),
+                policy.getSourceQuote() == null ? null : policy.getSourceQuote().getId(),
+                policy.getSourceQuote() == null ? null : policy.getSourceQuote().getQuoteNumber(),
+                policy.getRenewedFromPolicy() == null
+                        ? null
+                        : policy.getRenewedFromPolicy().getPolicyNumber(),
                 policy.getCustomer().getId(),
                 policy.getProduct().getProductCode(),
                 policy.getStatus(),

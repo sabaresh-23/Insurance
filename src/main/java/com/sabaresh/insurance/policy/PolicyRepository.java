@@ -43,4 +43,12 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
             PolicyStatus status,
             LocalDate date
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Page<Policy> findAllByStatusAndEffectiveToBetween(
+            PolicyStatus status,
+            LocalDate from,
+            LocalDate to,
+            Pageable pageable
+    );
 }

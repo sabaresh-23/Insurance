@@ -48,9 +48,13 @@ public class Policy {
     @Column(name = "policy_number", nullable = false, unique = true, length = 40)
     private String policyNumber;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "source_quote_id", nullable = false, unique = true)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_quote_id", unique = true)
     private Quote sourceQuote;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "renewed_from_policy_id", unique = true)
+    private Policy renewedFromPolicy;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
@@ -155,6 +159,30 @@ public class Policy {
         this.issuedAt = issuedAt;
     }
 
+    public Policy(Policy previousPolicy, Renewal renewal, Instant issuedAt) {
+        this.policyNumber = "POL-" + UUID.randomUUID().toString().toUpperCase(Locale.ROOT);
+        this.renewedFromPolicy = previousPolicy;
+        this.customer = previousPolicy.getCustomer();
+        this.product = previousPolicy.getProduct();
+        this.status = PolicyStatus.BOUND;
+        this.effectiveFrom = renewal.getEffectiveFrom();
+        this.effectiveTo = renewal.getEffectiveTo();
+        this.durationDays = renewal.getDurationDays();
+        this.currency = renewal.getCurrency();
+        this.basePremium = renewal.getBasePremium();
+        this.coveragePremium = renewal.getCoveragePremium();
+        this.riskLoading = renewal.getRiskLoading();
+        this.additionalCharges = renewal.getAdditionalCharges();
+        this.discountAmount = renewal.getDiscountAmount();
+        this.totalPremium = renewal.getTotalPremium();
+        this.productSnapshot = renewal.getProductSnapshot().deepCopy();
+        this.selectedCoverages = renewal.getSelectedCoverages().deepCopy();
+        this.riskInformation = renewal.getRiskInformation().deepCopy();
+        this.insuredDetails = renewal.getInsuredDetails().deepCopy();
+        this.insuredItems = renewal.getInsuredItems().deepCopy();
+        this.issuedAt = issuedAt;
+    }
+
     public Long getId() {
         return id;
     }
@@ -165,6 +193,10 @@ public class Policy {
 
     public Quote getSourceQuote() {
         return sourceQuote;
+    }
+
+    public Policy getRenewedFromPolicy() {
+        return renewedFromPolicy;
     }
 
     public Customer getCustomer() {
@@ -266,6 +298,22 @@ public class Policy {
             throw new InvalidStateTransitionException("Policy cannot be expired on this date");
         }
         status = PolicyStatus.EXPIRED;
+    }
+
+    public void cancel(LocalDate effectiveOn) {
+        if ((status != PolicyStatus.BOUND && status != PolicyStatus.ACTIVE)
+                || effectiveOn.isBefore(effectiveFrom)
+                || effectiveOn.isAfter(effectiveTo)) {
+            throw new InvalidStateTransitionException("Policy cannot be cancelled on this date");
+        }
+        status = PolicyStatus.CANCELLED;
+    }
+
+    public void markRenewed() {
+        if (status != PolicyStatus.ACTIVE) {
+            throw new InvalidStateTransitionException("Only an active policy can be renewed");
+        }
+        status = PolicyStatus.RENEWED;
     }
 
     public void applyVersion(PolicyVersion version) {

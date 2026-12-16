@@ -126,4 +126,11 @@ public class Endorsement {
         }
         status = EndorsementStatus.APPLIED;
     }
+
+    public void cancel() {
+        if (status != EndorsementStatus.SCHEDULED) {
+            throw new InvalidStateTransitionException("Only a scheduled endorsement can be cancelled");
+        }
+        status = EndorsementStatus.CANCELLED;
+    }
 }

@@ -14,6 +14,14 @@ public interface EndorsementRepository extends JpaRepository<Endorsement, Long> 
 
     boolean existsByPolicyIdAndEffectiveDate(Long policyId, LocalDate effectiveDate);
 
+    boolean existsByPolicyIdAndStatus(Long policyId, EndorsementStatus status);
+
+    boolean existsByPolicyIdAndStatusAndEffectiveDateLessThan(
+            Long policyId,
+            EndorsementStatus status,
+            LocalDate to
+    );
+
     @Query("""
             select e from Endorsement e
             where lower(e.endorsementNumber) = lower(:endorsementNumber)
@@ -28,9 +36,18 @@ public interface EndorsementRepository extends JpaRepository<Endorsement, Long> 
 
     List<Endorsement> findAllByPolicy_PolicyNumberIgnoreCaseOrderByEffectiveDateAscIdAsc(String policyNumber);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Endorsement> findAllByPolicyIdAndStatusAndEffectiveDateGreaterThanEqualOrderByEffectiveDateAscIdAsc(
+            Long policyId,
+            EndorsementStatus status,
+            LocalDate effectiveDate
+    );
+
     List<Endorsement> findTop100ByStatusAndEffectiveDateLessThanEqualOrderByEffectiveDateAscIdAsc(
             EndorsementStatus status,
             LocalDate effectiveDate
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Endorsement e where e.id = :id")
+    Optional<Endorsement> findByIdForUpdate(@Param("id") Long id);
 }

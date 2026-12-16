@@ -43,6 +43,7 @@ class EndorsementServiceTest {
     private EndorsementRepository endorsementRepository;
     private PolicyTransactionRepository transactionRepository;
     private ProductCoverageRepository productCoverageRepository;
+    private CancellationRepository cancellationRepository;
     private EndorsementService service;
 
     @BeforeEach
@@ -52,14 +53,17 @@ class EndorsementServiceTest {
         endorsementRepository = mock(EndorsementRepository.class);
         transactionRepository = mock(PolicyTransactionRepository.class);
         productCoverageRepository = mock(ProductCoverageRepository.class);
+        cancellationRepository = mock(CancellationRepository.class);
         service = new EndorsementService(
                 policyRepository,
                 versionRepository,
                 endorsementRepository,
                 transactionRepository,
                 productCoverageRepository,
+                cancellationRepository,
                 new PremiumCalculationService(),
-                new ObjectMapper()
+                new ObjectMapper(),
+                mock(RenewalService.class)
         );
         when(versionRepository.save(any(PolicyVersion.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -127,7 +131,9 @@ class EndorsementServiceTest {
                 org.mockito.ArgumentCaptor.forClass(Endorsement.class);
         verify(endorsementRepository).save(endorsementCaptor.capture());
         Endorsement endorsement = endorsementCaptor.getValue();
+        ReflectionTestUtils.setField(endorsement, "id", 1L);
         when(policyRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fixture.policy()));
+        when(endorsementRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(endorsement));
         when(endorsementRepository.findTop100ByStatusAndEffectiveDateLessThanEqualOrderByEffectiveDateAscIdAsc(
                 eq(EndorsementStatus.SCHEDULED), eq(effectiveDate)
         )).thenReturn(List.of(endorsement));

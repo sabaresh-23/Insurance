@@ -43,8 +43,10 @@ public class EndorsementService {
     private final EndorsementRepository endorsementRepository;
     private final PolicyTransactionRepository transactionRepository;
     private final ProductCoverageRepository productCoverageRepository;
+    private final CancellationRepository cancellationRepository;
     private final PremiumCalculationService premiumCalculationService;
     private final ObjectMapper objectMapper;
+    private final RenewalService renewalService;
 
     public EndorsementService(
             PolicyRepository policyRepository,
@@ -52,16 +54,20 @@ public class EndorsementService {
             EndorsementRepository endorsementRepository,
             PolicyTransactionRepository transactionRepository,
             ProductCoverageRepository productCoverageRepository,
+            CancellationRepository cancellationRepository,
             PremiumCalculationService premiumCalculationService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            RenewalService renewalService
     ) {
         this.policyRepository = policyRepository;
         this.versionRepository = versionRepository;
         this.endorsementRepository = endorsementRepository;
         this.transactionRepository = transactionRepository;
         this.productCoverageRepository = productCoverageRepository;
+        this.cancellationRepository = cancellationRepository;
         this.premiumCalculationService = premiumCalculationService;
         this.objectMapper = objectMapper;
+        this.renewalService = renewalService;
     }
 
     @Transactional
@@ -154,6 +160,7 @@ public class EndorsementService {
                 ),
                 actor
         ));
+        renewalService.withdrawOpenOffer(policy, request.effectiveDate(), "policy terms changed");
 
         if (status == EndorsementStatus.APPLIED) {
             policy.applyVersion(version);
@@ -211,12 +218,20 @@ public class EndorsementService {
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Policy", endorsement.getPolicy().getPolicyNumber()
                     ));
-            endorsement.markApplied();
-            policy.applyVersion(endorsement.getPolicyVersion());
+                    Endorsement lockedEndorsement = endorsementRepository.findByIdForUpdate(endorsement.getId())
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    "Endorsement", endorsement.getEndorsementNumber()
+                            ));
+                    if (lockedEndorsement.getStatus() != EndorsementStatus.SCHEDULED
+                            || lockedEndorsement.getEffectiveDate().isAfter(today)) {
+                        continue;
+                    }
+                    lockedEndorsement.markApplied();
+                    policy.applyVersion(lockedEndorsement.getPolicyVersion());
             transactionRepository.save(new PolicyTransaction(
                     policy,
                     PolicyTransactionType.ENDORSEMENT_APPLIED,
-                    endorsement.getEffectiveDate(),
+                            lockedEndorsement.getEffectiveDate(),
                     "Scheduled policy endorsement applied",
                     SYSTEM_ACTOR
             ));
@@ -227,6 +242,9 @@ public class EndorsementService {
     private void validateEndorsement(Policy policy, EndorsementRequest request, LocalDate today) {
         if (policy.getStatus() != PolicyStatus.BOUND && policy.getStatus() != PolicyStatus.ACTIVE) {
             throw new InvalidStateTransitionException("Only bound or active policies can be endorsed");
+        }
+        if (cancellationRepository.findByPolicyId(policy.getId()).isPresent()) {
+            throw new InvalidStateTransitionException("A policy with a cancellation request cannot be endorsed");
         }
         if (request.effectiveDate().isBefore(today)) {
             throw new InvalidRequestException("Endorsement effectiveDate cannot be in the past");

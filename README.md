@@ -1,6 +1,6 @@
 # Insurance Policy Management System
 
-A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, and Phase 8 endorsements and policy versioning.
+A Java 21 and Spring Boot modular monolith for insurance policy administration. This repository is being built in phased increments; the current implementation includes the Phase 2 foundation, Phase 3 authentication/customer management, Phase 4 product/coverage management, Phase 5 quotes/premium estimates, Phase 6 rule-based underwriting, Phase 7 policy issuance and lifecycle, Phase 8 endorsements and policy versioning, and Phase 9 renewal and cancellation.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ flowchart TB
 - [x] Phase 6 — Rule-based eligibility, quote assessment, manual review, and decision history
 - [x] Phase 7 — Quote conversion, policy issuance, coverage-term lifecycle, and transaction history
 - [x] Phase 8 — Endorsements and policy versioning
-- [ ] Phase 9 — Renewal and cancellation
+- [x] Phase 9 — Renewal and cancellation
 - [ ] Phase 10 — Claims management
 - [ ] Phase 11 — XML integration and document management
 - [ ] Phase 12 — Full testing, CI, deployment, and documentation
@@ -209,7 +209,7 @@ In the corresponding quote request, submit `riskInformation` such as `{"driverAg
 
 Customers may issue only their own approved quotes and search only their own policies. ADMIN and POLICY_AGENT can issue policies; ADMIN, POLICY_AGENT, UNDERWRITER, and CLAIMS_ADJUSTER can search and read policies. Issuing converts the quote and creates the policy and its initial transaction in one database transaction. A policy whose term starts in the future enters `BOUND`; one whose term has started enters `ACTIVE`. A scheduled lifecycle worker runs every 60 seconds by default, activates bound policies on their effective start date, and marks them `EXPIRED` after the inclusive effective end date. Adjust the scan interval with `POLICY_LIFECYCLE_SCAN_DELAY` in milliseconds.
 
-Policy numbers are generated identifiers with a database uniqueness constraint. The policy keeps the quote's product, selected-coverage, effective-date, and premium snapshots, so subsequent catalog changes do not rewrite issued terms. The schema includes the complete policy status vocabulary; renewal and cancellation are implemented in later phases.
+Policy numbers are generated identifiers with a database uniqueness constraint. The policy keeps the quote's product, selected-coverage, effective-date, and premium snapshots, so subsequent catalog changes do not rewrite issued terms. The schema includes the complete policy status vocabulary; see the following sections for renewal and cancellation behavior.
 
 ## Endorsements and policy versions
 
@@ -224,9 +224,44 @@ Endorsement effective dates must be today or later, within the policy term, and 
 
 Premium changes use the configured premium engine to price existing and revised terms over the remaining inclusive term, then add the difference to the previous cumulative premium components. When insured items are supplied, their insured values are summed into the version's `riskInformation.insuredValue` for any configured risk-factor pricing. The item list itself has no independent pricing formula, and endorsement changes do not rerun underwriting; taxes, payment collection/refunds, and jurisdictional rules are not modeled. Historical snapshots are retained in `policy_version`, and endorsement records and policy transactions are not overwritten.
 
+## Renewal and cancellation
+
+Renewal endpoints:
+
+- `POST /api/v1/policies/{policyNumber}/renewals` — generate a renewal offer for an active policy.
+- `GET /api/v1/policies/{policyNumber}/renewals` and `GET /api/v1/policies/{policyNumber}/renewals/{renewalNumber}` — retrieve offers and their status.
+- `POST /api/v1/policies/{policyNumber}/renewals/{renewalNumber}/accept` — accept an offer and issue a linked renewal policy.
+- `POST /api/v1/policies/{policyNumber}/renewals/{renewalNumber}/decline` — decline with a 10–500 character reason.
+
+The lifecycle scheduler creates one offer automatically when an active policy is within 30 days of expiration; configure the window with `APP_POLICY_RENEWAL_OFFER_DAYS` (1–366). Offers use the latest applied policy version, recalculate the same coverages and risk inputs for another term of the same duration, and expire on the current policy's expiration date. An outstanding scheduled endorsement blocks offer creation; new endorsements withdraw an existing offer so that updated terms can be repriced. Renewal underwriting is not rerun in this demonstration workflow. Declined, expired, and accepted offers are retained as history. On acceptance, the old policy becomes `RENEWED`, a new `BOUND` policy begins the day after the old term, and the new record points back through `renewedFromPolicyNumber`. Renewal policies are created from the offer snapshots and therefore do not have a source quote.
+
+Example `POST /api/v1/policies/{policyNumber}/renewals/{renewalNumber}/decline` body:
+
+```json
+{
+  "reason": "The customer does not want to renew this policy"
+}
+```
+
+Cancellation endpoints:
+
+- `POST /api/v1/policies/{policyNumber}/cancellations` — submit a cancellation with `effectiveDate` and a 10–500 character `reason`.
+- `GET /api/v1/policies/{policyNumber}/cancellations` — retrieve the cancellation record and estimated refund.
+
+The policy owner, ADMIN, or POLICY_AGENT can create renewal offers, accept/decline offers, and request cancellations. Policy readers can retrieve the records. Cancellation dates must be today or later and within the policy term. A same-day request completes immediately; a future-dated request is scheduled and applied by the lifecycle worker. The estimated refund is the configured premium engine's price for the remaining inclusive days, starting on the cancellation date; this simulation assumes coverage stops at the start of that date and does not model fees, taxes, payment collection, or jurisdictional short-rate rules. A policy can have only one cancellation request, and new endorsements are rejected once cancellation is requested. Pending endorsements effective on or after cancellation are marked cancelled; an earlier pending endorsement must first be applied. Renewal offers are withdrawn when a cancellation is requested. Every request, decision, and lifecycle application is retained in policy records and append-only transactions.
+
+Example `POST /api/v1/policies/{policyNumber}/cancellations` body:
+
+```json
+{
+  "effectiveDate": "2027-12-01",
+  "reason": "The customer sold the insured vehicle"
+}
+```
+
 ## Database schema
 
-The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, and endorsement dates.
+The first migration defines customer/address and product/coverage tables. The second adds user accounts and role constraints. The third constrains product types, statuses, and effective date ranges. The fourth adds expiring quotes, premium breakdowns, and JSON snapshots. The fifth adds underwriting cases and append-only decision records. The sixth adds issued policies and append-only lifecycle transactions. The seventh backfills policy snapshots and creates version and endorsement history. The eighth adds renewal offers, cancellation records, policy lineage, and the associated transaction types. Customer signup normalizes email addresses and creates a CUSTOMER account in the same transaction; duplicate email registration fails, and passwords are BCrypt-hashed. Database uniqueness constraints protect against concurrent duplicate registrations, quote assessments, policy issuance, policy versions, cancellation requests, and renewal policy links.
 
 ## Testing
 
@@ -236,8 +271,8 @@ Run the test suite with:
 mvn test
 ```
 
-Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
+Phase 3 includes unit tests for authentication and ownership rules, plus MVC tests for endpoint role enforcement. Phase 4 tests product state rules, date validation, and product endpoint authorization. Phase 5 tests premium arithmetic/rounding, quote expiration, term and coverage validation, snapshot creation, and quote access control. Phase 6 tests automatic eligibility decisions, hard declines, missing underwriting information, risk-score referrals, invalid rule configuration, quote/case transitions, duplicate and expired assessments, and manual-review decisions. Phase 7 tests approved-quote issuance, quote conversion, duplicate and invalid issuance, customer ownership, activation, expiration, and inclusive effective-date boundaries. Phase 8 tests immediate and scheduled endorsements, premium repricing, required-coverage protection, backdated changes, and endorsement authorization. Phase 9 tests renewal repricing and policy linkage, decline and expiration guards, immediate and scheduled cancellations, refund estimates, pending-endorsement handling, and transaction history. Testcontainers dependencies are included for MySQL-backed integration tests; live MySQL migration/locking tests have not yet been run.
 
 ## Scope and assumptions
 
-The implementation is a demonstration foundation, not a production-ready insurance or actuarial system. Pricing, eligibility, cancellation refund, regulatory, and jurisdiction-specific behavior will be explicitly simplified and documented as those modules are introduced. ACORD-related examples, if added, will be ACORD-inspired and will not imply certification or compliance.
+The implementation is a demonstration foundation, not a production-ready insurance or actuarial system. Pricing, eligibility, cancellation refunds, regulatory, and jurisdiction-specific behavior are explicitly simplified and documented. ACORD-related examples, if added, will be ACORD-inspired and will not imply certification or compliance.
